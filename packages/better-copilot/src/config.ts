@@ -36,6 +36,14 @@ export interface MessageConfigValue {
   logFixes: Volatile<boolean>;
 }
 
+/** Carry Copilot's opaque reasoning state across turns through the replay envelope. */
+export interface ReasoningOpaqueConfigValue {
+  enabled: Volatile<boolean>;
+  maxOpaqueChars: Volatile<number>;
+  maxMarkers: Volatile<number>;
+  logFixes: Volatile<boolean>;
+}
+
 /** Builtin Auto review routing; omitted leaves retain the model's adapter defaults. */
 export interface AutoReviewSettings {
   enabled: Volatile<boolean>;
@@ -66,6 +74,7 @@ export interface BetterCopilotConfig {
   search: SearchSettings;
   toolSchema: GuardConfigValue;
   messages: MessageConfigValue;
+  reasoningOpaque: ReasoningOpaqueConfigValue;
   autoReview: AutoReviewSettings;
   streamGuard: StreamGuardSettings;
 }
@@ -92,6 +101,12 @@ export interface BetterCopilotConfigInput {
   };
   messages?: {
     dropEmpty?: boolean;
+    logFixes?: boolean;
+  };
+  reasoningOpaque?: {
+    enabled?: boolean;
+    maxOpaqueChars?: number;
+    maxMarkers?: number;
     logFixes?: boolean;
   };
   autoReview?: {
@@ -158,6 +173,21 @@ export const MessageConfig = z.object({
   logFixes: z.boolean().default(false).volatile(),
 });
 
+/**
+ * Opaque reasoning-state replay. Copilot streams a provider-issued
+ * `reasoning_opaque` value that must come back on the same assistant message;
+ * the adapter drops it, so the wire layer carries it through the durable replay
+ * envelope. Both halves are self-selecting (they act only when the field is
+ * present) and fail-open, so the group is on by default and only ever needs to
+ * be switched off for diagnosis.
+ */
+export const ReasoningOpaqueConfig = z.object({
+  enabled: z.boolean().default(true).volatile(),
+  maxOpaqueChars: z.number().step(1).min(64).max(65_536).default(32_768).volatile(),
+  maxMarkers: z.number().step(1).min(1).max(32).default(4).volatile(),
+  logFixes: z.boolean().default(false).volatile(),
+});
+
 /** Routes whose installed catalog is kept current from the provider's live listing. */
 export const DEFAULT_CATALOG_DISCOVERY_PROVIDERS = ['opencode-go'];
 
@@ -217,6 +247,7 @@ export function createConfig(originalConfig: unknown): BetterCopilotConfigSchema
     search: SearchConfig,
     toolSchema: GuardConfig,
     messages: MessageConfig,
+    reasoningOpaque: ReasoningOpaqueConfig,
     autoReview: AutoReviewConfig,
     streamGuard: StreamGuardConfig,
   }) as unknown as BetterCopilotConfigSchema;

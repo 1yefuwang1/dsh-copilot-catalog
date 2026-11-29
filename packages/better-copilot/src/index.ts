@@ -24,12 +24,15 @@ export { applyResponsesStrictDefaults } from './strict.js';
 export { applyToolSchemaDefaults, guardCopilotRequestBody } from './guard.js';
 export { normalizeCopilotRequest } from './wire.js';
 export type { CopilotWireResult, CopilotWireStages } from './wire.js';
+export { applyOpaqueReplay, captureReasoningOpaque, OPAQUE_MARKER_FORMAT, OPAQUE_MARKER_ID } from './opaque.js';
+export type { OpaqueReplayResult, OpaqueSettings } from './opaque.js';
 export { liveCost, selectAccountModels } from './catalog.js';
 export { DiscoveryError } from './discovery.js';
 export {
   createCopilotWireIdentity,
   installCopilotIdentityHeaders,
   installCopilotRequestTransform,
+  installCopilotResponseTransform,
   isCopilotRequestPath,
   isTrustedCopilotUrl,
   rewriteCopilotRequestHeaders,
@@ -49,7 +52,7 @@ export {
   selectOpencodeModels,
 } from './opencode.js';
 export type { OpencodeMetadata, OpencodeProtocol, OpencodeSelection } from './opencode.js';
-export type { AutoReviewSettings, CatalogSettings, BetterCopilotConfig, BetterCopilotConfigSchema, MessageConfigValue } from './config.js';
+export type { AutoReviewSettings, CatalogSettings, BetterCopilotConfig, BetterCopilotConfigSchema, MessageConfigValue, ReasoningOpaqueConfigValue } from './config.js';
 export type { BetterCopilotDependencies, BetterCopilotPlugin } from './plugin.js';
 export type { AccountModelOptions } from './catalog.js';
 export type { NormalizeResult } from './schema.js';

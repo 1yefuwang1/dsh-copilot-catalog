@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.5.11 — the text-only recovery is withdrawn
+
+- Remove the `stallFallback` group and the recovery it configured. In a live
+  reproduction the text-only retry stalled exactly like the original attempt,
+  so it only doubled the time a stall cost.
+- Raise `reasoningOpaque.maxOpaqueChars` to 32,768: real opaque values reach
+  7,996 characters at 1,233 output tokens, and the old 8,192 bound dropped the
+  larger ones.
+
+## 0.5.10 — a reasoning stall is recovered as text
+
+- When an attempt streams reasoning and then goes silent without any visible
+  text or tool-call bytes, retry it once with `tool_choice: "none"` so the model
+  writes the intent it already composed as text, instead of repeating a request
+  that cannot succeed.
+- Recovery is limited to a guard timeout after reasoning, a request that
+  declared tools, and one retry per attempt; a caller abort, a silent stall and
+  a failed recovery all propagate unchanged.
+- Add the `stallFallback` group (`enabled`, default `true`); the choice is
+  applied only inside the recovery scope.
+
+## 0.5.9 — Copilot's opaque reasoning state survives each turn
+
+- Capture the `reasoning_opaque` value Copilot's Gemini routes stream on a
+  response delta and restore it, as the provider's own top-level field, on the
+  same assistant message in later requests. pi-ai reads `reasoning`,
+  `reasoning_content` and `reasoning_text` only, so the adapter dropped the
+  value and every later request replayed the turn without the provider's
+  reasoning state.
+- The value rides pi-ai's existing `reasoning_details` replay channel as a
+  `reasoning.encrypted` entry (`format: dsh-copilot/opaque/v1`), which the
+  harness persists in its replay envelope; the new single-parse wire stage moves
+  it back to `reasoning_opaque` and strips the synthetic entry.
+- Both halves are fail-open, scoped to the Copilot `chat/completions` surface,
+  byte-identical when nothing matches, and switched off by
+  `reasoningOpaque.enabled: false`. A live account-level round trip on
+  `github-copilot/gemini-4-neon` captured the value and received `200` for the
+  replayed request.
+- Add `installCopilotResponseTransform` for the response half of the wire layer.
+
 ## 0.5.8 — Request-carried bodies reach the wire transform
 
 - Fix the defect that made `0.5.7`'s empty-turn repair unreachable in a real DSH

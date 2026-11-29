@@ -159,6 +159,7 @@ test('volatile settings are snapshotted once per call and update only the next r
     autoReview: Config().autoReview,
     toolSchema: { providers: { get: () => ['github-copilot'] }, families: { get: () => ['gemini'] }, logFixes: { get: () => false } },
     messages: Config().messages,
+    reasoningOpaque: Config().reasoningOpaque,
     streamGuard: Config().streamGuard,
   };
   await createPlugin(dependencies({ fetcher: mockFetch(async (url, init) => {

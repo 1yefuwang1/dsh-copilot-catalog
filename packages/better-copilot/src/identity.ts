@@ -220,14 +220,27 @@ type Fetch = typeof globalThis.fetch;
  */
 export type CopilotRequestTransform = (request: { readonly url: URL; readonly body: string }) => string | undefined;
 
+/**
+ * Replace one Copilot response before the caller reads it.
+ *
+ * Returning a `Response` replaces the one the transport produced; returning
+ * `undefined` keeps it byte-identical. A throw is contained like every other
+ * wire failure. The replacement must carry the original status and headers: this
+ * hook exists to rewrite a stream, not to reinterpret the exchange.
+ */
+export type CopilotResponseTransform = (response: Response, request: { readonly url: URL }) => Response | undefined;
+
 interface ControllerState {
   active: boolean;
   identity: CopilotWireIdentity | null;
   transform: CopilotRequestTransform | null;
+  response: CopilotResponseTransform | null;
   /** Header installers; the identity applies while at least one is live. */
   installs: number;
   /** Body installers; the transform applies while at least one is live. */
   transforms: number;
+  /** Response installers; the response transform applies while at least one is live. */
+  responses: number;
   readonly wrappers: WeakSet<Fetch>;
   readonly downstreams: WeakMap<Fetch, Fetch>;
   current?: { wrapper: Fetch; downstream: Fetch };
@@ -267,6 +280,26 @@ async function requestBodyText(input: RequestInfo | URL, init?: RequestInit): Pr
   return input.clone().text();
 }
 
+/**
+ * Hand one dispatched response to the live response transform, contained.
+ *
+ * The transform may only replace the body it is given; status and headers stay
+ * the transport's. A transform failure returns the untouched response, which is
+ * still unread here because a replacement is built from its stream, so the
+ * caller's read path is never left half-consumed.
+ */
+async function applyResponse(pending: Promise<Response>, state: ControllerState, url: URL): Promise<Response> {
+  const response = await pending;
+  const transform = state.response;
+  if (transform === null) return response;
+  try {
+    return transform(response, { url }) ?? response;
+  }
+  catch {
+    return response;
+  }
+}
+
 function createWrapper(state: ControllerState, downstream: Fetch): Fetch {
   const wrapper: Fetch = async (input, init) => {
     // Cached SDK clients may still call this wrapper after the last release.
@@ -294,9 +327,13 @@ function createWrapper(state: ControllerState, downstream: Fetch): Fetch {
     }
     if (body !== undefined && input instanceof Request && typeof init?.body !== 'string') {
       // The body lives on the Request, so only a new Request can carry the rewrite.
-      return downstream(new Request(input, { ...init, headers, body }));
+      return applyResponse(downstream(new Request(input, { ...init, headers, body })), state, url);
     }
-    return downstream(input, body === undefined ? { ...init, headers } : { ...init, headers, body });
+    return applyResponse(
+      downstream(input, body === undefined ? { ...init, headers } : { ...init, headers, body }),
+      state,
+      url,
+    );
   };
   state.wrappers.add(wrapper);
   state.downstreams.set(wrapper, downstream);
@@ -344,40 +381,63 @@ export function installCopilotRequestTransform(transform: CopilotRequestTransfor
   return install({ transform });
 }
 
-function install(options: { identity?: CopilotWireIdentity; transform?: CopilotRequestTransform }): () => void {
+/**
+ * Install a process-wide Copilot response transform.
+ *
+ * It shares the same controller, trust checks and release discipline as the
+ * header and body halves. Only a response the transport actually produced for a
+ * trusted Copilot inference call reaches it; every other response is handed to
+ * the caller untouched. Like the body transform, the latest live installer owns
+ * the transform while at least one install is live.
+ */
+export function installCopilotResponseTransform(transform: CopilotResponseTransform): () => void {
+  return install({ response: transform });
+}
+
+function install(options: {
+  identity?: CopilotWireIdentity;
+  transform?: CopilotRequestTransform;
+  response?: CopilotResponseTransform;
+}): () => void {
   if (typeof globalThis.fetch !== 'function') return () => {};
   if (controller === undefined) {
     controller = {
       active: true,
       identity: null,
       transform: null,
+      response: null,
       installs: 0,
       transforms: 0,
+      responses: 0,
       wrappers: new WeakSet(),
       downstreams: new WeakMap(),
     };
   }
   const state = controller;
   const ownsIdentity = options.identity !== undefined, ownsTransform = options.transform !== undefined;
+  const ownsResponse = options.response !== undefined;
   // The first live identity install owns it; later concurrent installs share it.
   if (ownsIdentity && state.installs === 0) state.identity = options.identity!;
-  // A body transform is per installer, and the latest live one wins.
+  // A body or response transform is per installer, and the latest live one wins.
   if (ownsTransform) state.transform = options.transform!;
+  if (ownsResponse) state.response = options.response!;
   try {
     attach(state);
   } catch (error) {
-    if (state.installs === 0 && state.transforms === 0 && controller === state) controller = undefined;
+    if (state.installs === 0 && state.transforms === 0 && state.responses === 0 && controller === state) controller = undefined;
     throw error;
   }
   if (ownsIdentity) state.installs += 1;
   if (ownsTransform) state.transforms += 1;
+  if (ownsResponse) state.responses += 1;
   let released = false;
   return () => {
     if (released) return;
     released = true;
     if (ownsIdentity) { state.installs -= 1; if (state.installs === 0) state.identity = null; }
     if (ownsTransform) { state.transforms -= 1; if (state.transforms === 0) state.transform = null; }
-    if (state.installs > 0 || state.transforms > 0) return;
+    if (ownsResponse) { state.responses -= 1; if (state.responses === 0) state.response = null; }
+    if (state.installs > 0 || state.transforms > 0 || state.responses > 0) return;
     state.active = false;
     if (state.current !== undefined && globalThis.fetch === state.current.wrapper) {
       globalThis.fetch = state.current.downstream;

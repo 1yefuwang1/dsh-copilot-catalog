@@ -27,7 +27,7 @@ packages. Their behaviour is consolidated here; see the migration notes below.
 
 ## Compatibility
 
-- Better Copilot `0.5.8`: exact DSH and DSH peer packages `0.2.2-rc.5`.
+- Better Copilot `0.5.11`: exact DSH and DSH peer packages `0.2.2-rc.5`.
 - `@earendil-works/pi-ai`: peer `^1.3.0`, tested baseline `1.3.0`.
 - Zod: `4.6.6`.
 - DSH CLI/host runtime: Node.js `>=24.9.0`.
@@ -46,12 +46,17 @@ affiliated with GitHub, DeepSeek or the pi-ai maintainers.
 ## Installation
 
 Install or link this leaf package, not the monorepo root. Its package name is
-`dsh-better-copilot`. Version `0.5.8` targets exact DSH `0.2.2-rc.5` and is
+`dsh-better-copilot`. Version `0.5.11` targets exact DSH `0.2.2-rc.5` and is
 published through the package-specific staged release workflow; npm availability
-requires maintainer 2FA approval. `0.5.8` repairs the empty text turn Copilot's
-`chat/completions` route rejects and runs every wire stage over one parse;
-synthetic unit and real-DSH integration tests cover the repair, its composition
-and each stage's bound, but no live GUI or account testing is claimed. Until the
+requires maintainer 2FA approval. `0.5.9` captures and replays Copilot's
+`reasoning_opaque` reasoning state, the empty text turn its `chat/completions`
+route rejects is repaired, and every wire stage runs over one parse. `0.5.11`
+withdraws the `0.5.10` text-only recovery after a live reproduction showed it
+stalled identically, and raises the opaque reasoning bound to 32,768
+characters.
+Synthetic unit and integration tests cover each stage, its composition and its
+bound; a live account-level round trip covers the opaque replay, and no live GUI
+testing is claimed. Until the
 staged version is approved, use an explicitly built local tarball or workspace
 link only if you intend to change a profile. Restart the DSH host after
 installing or removing a host plugin.
@@ -95,6 +100,11 @@ The bundle patch:
     messages:
       dropEmpty: true
       logFixes: false
+    reasoningOpaque:
+      enabled: true
+      maxOpaqueChars: 8192
+      maxMarkers: 4
+      logFixes: false
     autoReview:
       enabled: true
       # Optional: leave unset for Terra on Copilot, current model otherwise
@@ -111,13 +121,14 @@ provider setting behaves exactly as it does with the stock adapter. `catalog`
 controls persistent caching, the demand-refresh interval and which non-Copilot
 routes receive live discovery; Copilot discovery is always enabled. `search`
 configures the web-search provider; `toolSchema` configures the Gemini guard;
-`messages` repairs empty text turns; `autoReview` configures the builtin review
-request only; `streamGuard` bounds a model attempt by stream progress.
+`messages` repairs empty text turns; `reasoningOpaque` carries Copilot's opaque
+reasoning state across turns; `autoReview` configures the builtin review request
+only; `streamGuard` bounds a model attempt by stream progress.
 
 Loader patches replace a row's `config` wholesale, not key by key: an override
 must restate every non-default group it needs together. Omitted `catalog`,
-`search`, `toolSchema`, `messages`, `autoReview` and `streamGuard` groups
-resolve their defaults.
+`search`, `toolSchema`, `messages`, `reasoningOpaque`, `autoReview` and
+`streamGuard` groups resolve their defaults.
 
 ## Stream guard
 
@@ -136,6 +147,11 @@ policy can then schedule the next attempt and record it in the normal retry
 chain. A caller abort remains `ABORTED` and is never retried. A terminal finish
 chunk is delivered immediately and is never converted into a retry, so a
 completed tool call is not repeated.
+
+A large buffered tool call is the case the bound must tolerate: Copilot's Gemini
+routes send no chunks while generating a tool call's arguments, so a 30–40 KB
+write is legitimately silent for two minutes or more. Keep the bound at the
+route's own five-minute idle value rather than tightening it.
 
 `noProgressTimeoutMs` defaults to the route profile's `streamIdleTimeoutMs`,
 which is five minutes unless the profile sets it. The guard is therefore not
@@ -186,9 +202,9 @@ discovery. Cache and interval settings are volatile and affect the next refresh;
 disabling persistence does not delete previously saved records. A host restart
 is needed to load an updated plugin implementation, not to adopt a live catalog.
 
-`0.5.8` preserves all existing configuration, credential record keys and the
-persisted Copilot cache format; the new `messages` group defaults to repairing
-the wire. OpenCode Go records keep their `kind` discriminator inside the same
+`0.5.11` preserves all existing configuration, credential record keys and the
+persisted Copilot cache format; the `messages` and `reasoningOpaque` groups
+default to repairing the wire. OpenCode Go records keep their `kind` discriminator inside the same
 version-1 cache envelope, so no migration or reset is required; the default
 `catalog.providers` includes `opencode-go`, and discovery only runs when that
 route profile exists.
@@ -346,6 +362,36 @@ The repair reads the request from either body encoding. A host that replaces
 still reaches it, which is the shape DSH uses: `0.5.7` read only a string
 `init.body`, so the stage silently never ran and a poisoned transcript kept
 failing with the same 400.
+
+## Opaque reasoning state
+
+`reasoningOpaque` carries the provider-issued reasoning signature that Copilot's
+Gemini routes stream and expect back on the same assistant message. The adapter
+underneath this plugin cannot carry it: pi-ai reads `reasoning`,
+`reasoning_content` and `reasoning_text`, never `reasoning_opaque`, so the value
+was discarded as soon as a chunk was parsed and every later request replayed the
+assistant turn without the provider's reasoning state. Long tool-using
+conversations can then degrade into empty or stalled responses, which the stream
+guard reports as `produced no progress`.
+
+Capture rewrites the response stream and adds a `reasoning.encrypted` entry
+(`format: dsh-copilot/opaque/v1`) to the delta that carries the field. That is
+the channel pi-ai already preserves: it stores the entry as the thinking block's
+signature on the durable message and re-emits it as `reasoning_details` on the
+next request. The replay stage then moves the value to the provider's top-level
+`reasoning_opaque` field and strips the synthetic entry, so nothing this plugin
+invented ever reaches Copilot. A message that already carries `reasoning_opaque`
+is never overwritten, and a second pass over the same body is byte-identical.
+
+Both halves are fail-open and scoped to the Copilot `chat/completions` surface.
+A response that is not an event stream, a failed response, another origin, a
+malformed line, a value over `maxOpaqueChars`, or an internal failure leaves the
+body byte-identical; capture switches the remainder of a stream to pass-through
+instead of breaking it. `enabled` (default `true`) switches both halves off;
+`maxOpaqueChars` (default `8192`) bounds one carried value; `maxMarkers` (default
+`4`) bounds how many values one response carries; `logFixes` (default `false`)
+reports how many assistant messages regained the field, without logging its
+contents.
 
 ## Subagent route badge (Web)
 

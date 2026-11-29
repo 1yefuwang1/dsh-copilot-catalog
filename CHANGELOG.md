@@ -1,5 +1,86 @@
 # Monorepo changelog
 
+## Better Copilot 0.5.11 — the text-only recovery is withdrawn
+
+- Remove the `stallFallback` recovery added in `0.5.10`, along with its async
+  scope, the wire stage that suppressed the tool choice, and the guard's stall
+  observation. Live evidence showed the recovery retrying a stalled request into
+  the same silence, doubling the wait per stall without ever delivering a turn.
+- The observable failure is not a dropped tool call: `gemini-4-neon` buffers the
+  entire tool call and sends no chunks while generating it, and past ~200k
+  tokens Copilot drops the turn upstream — the official Copilot Chat extension
+  reports the same thing. A text-only retry cannot recover either.
+- Raise the default `reasoningOpaque.maxOpaqueChars` from 8,192 to 32,768.
+  Captured values already reach 7,996 characters at 1,233 output tokens, so the
+  old bound silently discarded the larger signatures it was meant to carry.
+- Document the guard consequence this explains: a large buffered tool call is
+  legitimately silent for more than two minutes, so a progress timeout below
+  roughly 180 s aborts work that would have completed. The preferred setting is
+  the adapter's own five-minute idle bound.
+- `0.5.11` keeps every runtime baseline, credential record key and cache format
+  unchanged; it removes a configuration group and republishes the rest.
+
+## Better Copilot 0.5.10 — a reasoning stall is recovered as text
+
+- Recover the failure the stream guard cannot retry usefully: Copilot's Gemini
+  routes can stream a complete reasoning summary and then go silent, never
+  delivering the tool call the model composed. Repeating that request unchanged
+  cannot succeed, so the single recovery attempt reopens it with
+  `tool_choice: "none"`; the model writes the same intent as visible text.
+- The recovery is narrow by design. It runs only when the guarded attempt had
+  streamed reasoning and no visible text or tool-call bytes, only when the
+  request declared tools, only when a guard timeout (not a caller abort) ended
+  the attempt, and only once. Every other failure reaches the normal retry
+  policy untouched, and a recovery that stalls again surfaces its own timeout.
+- The choice rides an async-local scope read by the wire transform while the
+  request is dispatched, so a recovered attempt is the only request that can
+  carry it; every other request body stays byte-identical.
+- Add the `stallFallback` group (`enabled`, default `true`) and report the
+  recovery once through the plugin log. It applies wherever `streamGuard` is
+  enabled for the route.
+- Synthetic tests cover the guarded-attempt decision (reasoning stall versus no
+  progress versus partial text versus caller abort), the single-retry bound, the
+  scope crossing a lazily started stream, and the wire rewrite; the guard now
+  records what an attempt had already emitted. No live stall was reproduced for
+  this release.
+- `0.5.10` keeps every runtime baseline, credential record key, cache format and
+  configuration group default unchanged; no migration or reset is required.
+
+## Better Copilot 0.5.9 — Copilot's opaque reasoning state survives each turn
+
+- Capture the provider-issued `reasoning_opaque` value that Copilot's Gemini
+  routes stream on a response delta. The adapter cannot carry it: pi-ai reads
+  `reasoning`, `reasoning_content` and `reasoning_text`, never
+  `reasoning_opaque`, so the value was dropped as soon as a chunk was parsed and
+  every later request replayed the assistant turn without the provider's
+  reasoning state.
+- Carry it through the one channel pi-ai does preserve: a `reasoning_details`
+  entry of type `reasoning.encrypted` (`format: dsh-copilot/opaque/v1`), which
+  pi-ai stores as the thinking block's signature on the durable message and
+  re-emits as `reasoning_details` on the next request.
+- Restore it on the wire: a new single-parse stage in the wire transform moves
+  the carried value to the provider's top-level `reasoning_opaque` field and
+  strips the synthetic entry, so nothing this plugin invented ever reaches
+  Copilot. A message that already carries `reasoning_opaque` is never
+  overwritten, and the stage is idempotent.
+- Both halves are fail-open and scoped to the Copilot `chat/completions`
+  surface. A response that is not an event stream, a failed response, another
+  origin, a non-matching path, a malformed line, a value over `maxOpaqueChars`,
+  or an internal failure leaves the body byte-identical; capture switches the
+  remainder of a stream to pass-through instead of breaking it.
+- Add the `reasoningOpaque` group — `enabled` (default `true`),
+  `maxOpaqueChars` (default `8192`), `maxMarkers` (default `4`) and `logFixes`
+  (default `false`) — and `installCopilotResponseTransform` for the response
+  half of the wire layer. `enabled: false` makes both halves inert.
+- Verified against the pinned `@earendil-works/pi-ai@1.3.0`: a synthetic
+  recording proves the carrier reaches the thinking signature and returns as
+  `reasoning_details`, the mounted response hook rewrites a stream and leaves
+  every other response byte-identical, and a live account-level round trip on
+  `github-copilot/gemini-4-neon` captured the value and received `200` for the
+  replayed request.
+- `0.5.9` keeps every runtime baseline, credential record key, cache format and
+  configuration group default unchanged; no migration or reset is required.
+
 ## Better Copilot 0.5.8 — Request-carried request bodies reach the wire transform
 
 - The `0.5.7` empty-text repair was unreachable in a real DSH host. DSH's fetch

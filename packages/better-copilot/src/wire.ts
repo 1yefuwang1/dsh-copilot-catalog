@@ -3,6 +3,7 @@ import type { GuardSettings, SkippedTool } from './guard-types.js';
 import { applyToolSchemaDefaults, MAX_GUARDED_BODY_BYTES } from './guard.js';
 import { isTrustedCopilotUrl } from './identity.js';
 import { applyEmptyMessageDrop, isChatCompletionsSurface, MAX_TRIMMABLE_BODY_BYTES } from './messages.js';
+import { applyOpaqueReplay, type OpaqueSettings } from './opaque.js';
 import { applyResponsesStrictDefaults, isResponsesSurface } from './strict.js';
 import { applyTemperatureOmission } from './temperature.js';
 
@@ -33,6 +34,11 @@ export interface CopilotWireStages {
   readonly toolSchema: GuardSettings | undefined;
   /** Whether the empty-text stage runs; its own settings gate it. */
   readonly dropEmptyMessages: boolean;
+  /**
+   * Opaque reasoning-state replay settings, or `undefined` when the group could
+   * not be read. An unreadable group disables only its own stage.
+   */
+  readonly opaque: OpaqueSettings | undefined;
 }
 
 /** What one wire pass changed, so the caller can report it without re-parsing. */
@@ -45,9 +51,11 @@ export interface CopilotWireResult {
   readonly fixedTools: readonly string[];
   /** Tools the guard left byte-identical, with a controlled reason. */
   readonly skippedTools: readonly SkippedTool[];
+  /** Assistant messages that regained a provider `reasoning_opaque` value. */
+  readonly replayedOpaques: number;
 }
 
-const UNCHANGED: CopilotWireResult = { body: undefined, droppedMessages: 0, fixedTools: [], skippedTools: [] };
+const UNCHANGED: CopilotWireResult = { body: undefined, droppedMessages: 0, fixedTools: [], skippedTools: [], replayedOpaques: 0 };
 
 /**
  * Apply every Copilot wire stage to one serialized request in a single parse.
@@ -88,11 +96,17 @@ export function normalizeCopilotRequest(url: URL, body: string, stages: CopilotW
   const guard = stages.toolSchema !== undefined && body.length <= MAX_GUARDED_BODY_BYTES
     ? applyToolSchemaDefaults(request, stages.toolSchema)
     : { fixed: [], skipped: [] };
-  const changed = strict || omitted || droppedMessages > 0 || guard.fixed.length > 0;
+  // The provider's own `reasoning_opaque` is restored from the durable carrier,
+  // and the carrier entry itself is always removed so it never reaches Copilot.
+  const opaque = stages.opaque !== undefined && isChatCompletionsSurface(url) && body.length <= MAX_TRIMMABLE_BODY_BYTES
+    ? applyOpaqueReplay(request, stages.opaque)
+    : { changed: false, replayed: 0 };
+  const changed = strict || omitted || droppedMessages > 0 || guard.fixed.length > 0 || opaque.changed;
   return {
     body: changed ? JSON.stringify(request) : undefined,
     droppedMessages,
     fixedTools: guard.fixed,
     skippedTools: guard.skipped,
+    replayedOpaques: opaque.replayed,
   };
 }

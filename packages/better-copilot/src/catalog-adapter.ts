@@ -12,11 +12,6 @@ export interface StreamGuardOptions {
   timeoutMs(provider: string): number;
 }
 
-/**
- * Decorate the public adapter seam, not its private registry/snapshot state.
- * In particular, AgentLoop prepares its call before the llm/stream waterfall,
- * so waiting only in that waterfall cannot refresh a prepared call's metadata.
- */
 export function createCatalogAdapter(adapter: LlmAdapter, ensure: EnsureCatalog, guard?: StreamGuardOptions): LlmAdapter {
   return new class extends LlmAdapter {
     override providerInfo(...args: Parameters<LlmAdapter['providerInfo']>) {

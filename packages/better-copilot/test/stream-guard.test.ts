@@ -101,3 +101,4 @@ test('an invalid timeout fails as configuration rather than hanging', async () =
     (error) => error instanceof LlmError && error.failure.code === 'INVALID_CONFIG',
   );
 });
+

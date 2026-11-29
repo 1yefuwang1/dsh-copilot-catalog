@@ -2,7 +2,9 @@ import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment';
 import { createCopilotAuthResolver } from './auth.js';
 import { createConfig, type BetterCopilotConfig, type BetterCopilotConfigSchema, type ProviderProfile, type ProvidersValue } from './config.js';
 import { DiscoveryError, syncCopilotCatalog } from './discovery.js';
-import { createCopilotWireIdentity, installCopilotIdentityHeaders, installCopilotRequestTransform, wireIdentityMode, type CopilotRequestTransform } from './identity.js';
+import { createCopilotWireIdentity, installCopilotIdentityHeaders, installCopilotRequestTransform, installCopilotResponseTransform, wireIdentityMode, type CopilotRequestTransform, type CopilotResponseTransform } from './identity.js';
+import { isChatCompletionsSurface } from './messages.js';
+import { captureReasoningOpaque, type OpaqueSettings } from './opaque.js';
 import { CopilotSearchProvider } from './provider.js';
 import { TOOL_SCHEMA_SKIPPED } from './schema.js';
 import type { BetterCopilotRuntime } from './runtime.js';
@@ -80,6 +82,15 @@ function guardSettings(config: BetterCopilotConfig['toolSchema']): GuardSettings
 /** Read the empty-text repair flags once per request, never per message. */
 function messageSettings(config: BetterCopilotConfig['messages']): { dropEmpty: boolean; logFixes: boolean } {
   return { dropEmpty: config.dropEmpty.get(), logFixes: config.logFixes.get() };
+}
+
+/** Read the opaque reasoning-state flags once per request or response. */
+function opaqueSettings(config: BetterCopilotConfig['reasoningOpaque']): OpaqueSettings {
+  return {
+    enabled: config.enabled.get(),
+    maxOpaqueChars: config.maxOpaqueChars.get(),
+    maxMarkers: config.maxMarkers.get(),
+  };
 }
 
 /**
@@ -214,11 +225,20 @@ export function createPlugin(dependencies: BetterCopilotDependencies): BetterCop
           } catch {
             log('warn', 'better-copilot: skipped empty-message repair after an internal error');
           }
+          let opaque: OpaqueSettings | undefined;
+          let opaqueLogFixes = false;
+          try {
+            opaque = opaqueSettings(config.reasoningOpaque);
+            opaqueLogFixes = config.reasoningOpaque.logFixes.get();
+          } catch {
+            log('warn', 'better-copilot: skipped reasoning-state replay after an internal error');
+          }
           try {
             const result = normalizeCopilotRequest(url, body, {
               catalog: dependencies.catalog,
               toolSchema,
               dropEmptyMessages: dropEmpty,
+              opaque,
             });
             if (toolSchema?.logFixes === true) {
               if (result.fixedTools.length > 0) log('info', 'better-copilot: added a properties bucket to %d tool schema(s) on the Copilot wire', result.fixedTools.length);
@@ -226,6 +246,9 @@ export function createPlugin(dependencies: BetterCopilotDependencies): BetterCop
             }
             if (messageLogFixes && result.droppedMessages > 0) {
               log('info', 'better-copilot: dropped %d empty-text message(s) from the Copilot wire', result.droppedMessages);
+            }
+            if (opaqueLogFixes && result.replayedOpaques > 0) {
+              log('info', 'better-copilot: restored opaque reasoning state on %d assistant message(s)', result.replayedOpaques);
             }
             return result.body;
           } catch {
@@ -237,7 +260,35 @@ export function createPlugin(dependencies: BetterCopilotDependencies): BetterCop
         ctx.effect(() => installCopilotRequestTransform(transform), 'copilot: tool-schema wire normalization');
       });
 
-      // 3. Search provider: mounts only when the web service exists.
+      // 3. Reasoning-state capture: Copilot streams a provider-issued
+      //    `reasoning_opaque` value that must return on the same assistant
+      //    message. The adapter drops it, so the value is carried through pi-ai's
+      //    structured reasoning-details channel, which the harness persists in its
+      //    replay envelope. Capture is fail-open: anything that is not a Copilot
+      //    event stream is returned exactly as the transport produced it.
+      contain('reasoning opaque', 'Copilot reasoning-state capture', () => {
+        const transform: CopilotResponseTransform = (response, { url }) => {
+          if (!isChatCompletionsSurface(url) || !response.ok || response.body === null) return undefined;
+          const contentType = response.headers.get('content-type') ?? '';
+          if (!contentType.toLowerCase().includes('text/event-stream')) return undefined;
+          let settings: OpaqueSettings;
+          try {
+            settings = opaqueSettings(config.reasoningOpaque);
+          } catch {
+            log('warn', 'better-copilot: skipped reasoning-state capture after an internal error');
+            return undefined;
+          }
+          if (!settings.enabled) return undefined;
+          return new Response(captureReasoningOpaque(response.body, settings), {
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers,
+          });
+        };
+        ctx.effect(() => installCopilotResponseTransform(transform), 'copilot: reasoning opaque capture');
+      });
+
+      // 4. Search provider: mounts only when the web service exists.
       contain('search provider', 'Copilot web search', () => {
         (ctx as unknown as { inject(deps: string[], callback: (child: InjectContext) => void): unknown }).inject(['web'], (child) => {
           contain('search provider', 'Copilot web search', () => {

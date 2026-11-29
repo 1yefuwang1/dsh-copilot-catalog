@@ -9,7 +9,7 @@ of the staged release.
 
 | Package | Purpose | DSH behavior |
 | --- | --- | --- |
-| [dsh-better-copilot](<packages/better-copilot/README.md>) | One Copilot and OpenCode Go plugin: model discovery, live OpenCode Go catalogs, wire identity, native web search, Gemini guard, builtin review overrides and a bounded stream-progress retry guard | Replaces the standard pi-ai adapter (one row, one config: `providers`, `catalog`, `search`, `toolSchema`, `autoReview`, `streamGuard`), registers `github-copilot-search`, refreshes the configured `opencode-go` route from its public listing, normalizes wire compatibility, selects the builtin reviewer model/effort and bounds an attempt that emits only empty control events |
+| [dsh-better-copilot](<packages/better-copilot/README.md>) | One Copilot and OpenCode Go plugin: model discovery, live OpenCode Go catalogs, wire identity, native web search, Gemini guard, opaque reasoning-state replay, builtin review overrides and a bounded stream-progress retry guard | Replaces the standard pi-ai adapter (one row, one config: `providers`, `catalog`, `search`, `toolSchema`, `messages`, `reasoningOpaque`, `autoReview`, `streamGuard`), registers `github-copilot-search`, refreshes the configured `opencode-go` route from its public listing, normalizes wire compatibility, selects the builtin reviewer model/effort and bounds an attempt that emits only empty control events |
 | [@1yefuwang1/dsh-worktrees](<packages/worktrees/README.md>) | Multi-folder projects with Local/worktree threads | Adds metadata-only project grouping, main-folder defaults/reminders, native first-Send worktree setup and branch naming, configurable inactivity cleanup, explicit branch-choice Local recovery with staged input and exact-ID reuse, and guarded handoff; no core or LLM adapter changes |
 
 The repository root is **private development tooling**, not a DSH plugin. Install
@@ -23,7 +23,7 @@ for the exact migration table.
 
 | Scope | Runtime baseline |
 | --- | --- |
-| Better Copilot `0.5.8` | Exact DSH and DSH peers `0.2.2-rc.5`; `@earendil-works/pi-ai` peer `^1.3.0`, tested baseline `1.3.0`; Zod `4.6.6` |
+| Better Copilot `0.5.11` | Exact DSH and DSH peers `0.2.2-rc.5`; `@earendil-works/pi-ai` peer `^1.3.0`, tested baseline `1.3.0`; Zod `4.6.6` |
 | Worktrees and root development SDK | DSH and DSH peers `0.2.2-rc.1`; unchanged by the Better Copilot migration |
 
 These are separate runtime baselines, not a claim that both plugins support the
@@ -94,7 +94,7 @@ instead of assuming a registry release exists.
   DeepSeek Flash stays on Flash; omitted effort uses the review model's adapter
   default. This does not enable Auto review or alter its authorization policy.
 - Loader patches replace a row's `config` wholesale: restate `providers` and all
-  non-default `catalog`, `search`, `toolSchema` and `autoReview` settings
+  non-default `catalog`, `search`, `toolSchema`, `messages`, `reasoningOpaque` and `streamGuard` settings
   together.
 - Restart the DSH host after host-plugin installation/removal. Search-provider
   selection applies to the next operation. Better Copilot retains its existing
@@ -217,24 +217,41 @@ A release selects **one package**, never the root or multiple packages at once:
 - `@1yefuwang1/dsh-worktrees-vX.Y.Z`
 
 The tag must match its leaf version and repository identity. `dsh-better-copilot` is
-`0.5.8`, prepared for exact DSH `0.2.2-rc.5`, pi-ai peer `^1.3.0`
+`0.5.11`, prepared for exact DSH `0.2.2-rc.5`, pi-ai peer `^1.3.0`
 (tested baseline `1.3.0`) and Zod `4.6.6`. It is published through the
 package-specific staged release workflow; npm availability requires maintainer
-2FA approval. `0.5.8` repairs the `chat/completions` request Copilot rejects when
-a content-less retry turn is persisted and then serialized as an empty user
-content string, and runs every wire stage — Responses strictness, temperature
-omission, empty-text removal and tool-declaration defaults — over a single parse
-instead of one parse each. `0.5.8` also reads the request body from either a
-string `init.body` or a caller-supplied `Request`, so a host whose fetch observer
-re-dispatches every call as one Request reaches the same stages; `0.5.7` skipped
-them all for that shape. Synthetic unit and real-DSH integration tests cover both
-encodings, the repair itself, its composition, and each stage's scope and
-body-size bound; no live GUI or account testing is claimed. It retains persistent account-scoped Copilot
+2FA approval. `0.5.11` withdraws the text-only recovery that `0.5.10` added: in a live
+reproduction the retry stalled exactly like the original attempt and only
+doubled the time each stall cost, because the provider is not dropping a tool
+call — `gemini-4-neon` buffers the whole tool call with no chunks while
+generating it, and past ~200k tokens Copilot drops the turn upstream (the
+official Copilot Chat extension reports the same). `0.5.11` also raises the
+opaque reasoning value bound to 32,768 characters, since real values reach 7,996
+already at 1,233 output tokens and the old 8,192 limit silently dropped the
+larger ones. The preferred stream-guard setting is now the adapter's own
+five-minute idle bound: a large buffered tool call is legitimately silent for
+more than two minutes, so a shorter timeout kills work that would have finished.
+
+`0.5.9` captures the provider-issued `reasoning_opaque` value that Copilot's
+Gemini routes stream and restores it on the same assistant message in later
+requests. The adapter cannot carry it — pi-ai reads `reasoning`,
+`reasoning_content` and `reasoning_text` only — so the wire layer carries it
+through pi-ai's own `reasoning_details` replay channel: capture appends a
+`reasoning.encrypted` entry to the response delta, the harness persists it in its
+replay envelope, and a new single-parse stage moves it back to the top-level
+`reasoning_opaque` field while stripping the synthetic entry. Both halves are
+fail-open and byte-identical when the field is absent, the response is not a
+Copilot event stream, or the new `reasoningOpaque` group is disabled; that group
+defaults to enabled. A live account-level round trip through the pinned pi-ai
+baseline confirms the capture and that Copilot accepts the restored field; no
+live GUI testing is claimed. Synthetic unit and integration tests cover the
+stream rewrite, the replay stage, the installed response hook and the full
+pi-ai round trip. It retains persistent account-scoped Copilot
 catalogs, live registry refresh, native Responses search, wire identity, Gemini
 schema guarding, temperature normalization, builtin Auto review overrides and
 the read-only subagent route badge. Existing configuration, cache domain/version
-and credential keys are unchanged; the new `messages` group defaults to repairing
-the wire, and persisted caches need no migration. It consolidates catalog
+and credential keys are unchanged; the `messages` and `reasoningOpaque` groups
+default to repairing the wire, and persisted caches need no migration. It consolidates catalog
 `0.2.9`, search `0.1.5` and tool schema `0.1.3`; those three npm versions remain
 published but are no longer built here. Published versions cannot be republished.
 Worktrees is

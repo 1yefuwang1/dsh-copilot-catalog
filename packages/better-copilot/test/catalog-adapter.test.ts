@@ -452,3 +452,4 @@ test('real original.apply/PiAiAdapter observes refreshed facade identity in acti
   }
   assert.deepEqual(llm.listProviders(), [], 'actual original.apply registrations dispose with the original fiber');
 });
+

@@ -26,8 +26,10 @@ function catalog() {
 const guard = { providers: ['github-copilot'], families: ['gemini'], logFixes: false };
 
 /** Every stage enabled; individual tests narrow it. */
+const opaque = { enabled: true, maxOpaqueChars: 8192, maxMarkers: 4 };
+
 const stages = (over: Partial<Parameters<typeof normalizeCopilotRequest>[2]> = {}) =>
-  ({ catalog: catalog(), toolSchema: guard, dropEmptyMessages: true, ...over });
+  ({ catalog: catalog(), toolSchema: guard, dropEmptyMessages: true, opaque, ...over });
 
 /** Run `fn` with `JSON.parse` counted, so "one parse" is measured, not assumed. */
 function countingParse<T>(run: () => T): { value: T; parses: number } {
@@ -93,7 +95,7 @@ test('a request with nothing to change stays byte-identical', () => {
   const body = fixtures.chatBody([fixtures.conformantTool], 'gemini-4-argon');
   const { value, parses } = countingParse(() => normalizeCopilotRequest(CHAT, body, stages()));
   assert.equal(parses, 1);
-  assert.deepEqual(value, { body: undefined, droppedMessages: 0, fixedTools: [], skippedTools: [] });
+  assert.deepEqual(value, { body: undefined, droppedMessages: 0, fixedTools: [], skippedTools: [], replayedOpaques: 0 });
 });
 
 test('each stage keeps its own surface, so neither reaches over into the other', () => {
@@ -147,10 +149,10 @@ test('each stage keeps its own body-size bound', () => {
 test('foreign origins and malformed bodies are never parsed into a rewrite', () => {
   const body = everyChatDefect();
   const { value, parses } = countingParse(() => normalizeCopilotRequest(FOREIGN, body, stages()));
-  assert.deepEqual(value, { body: undefined, droppedMessages: 0, fixedTools: [], skippedTools: [] });
+  assert.deepEqual(value, { body: undefined, droppedMessages: 0, fixedTools: [], skippedTools: [], replayedOpaques: 0 });
   assert.equal(parses, 0, 'a foreign origin is rejected before parsing');
   for (const malformed of ['', 'not json', 'null', '[]', '"text"', '7']) {
-    assert.deepEqual(normalizeCopilotRequest(CHAT, malformed, stages()), { body: undefined, droppedMessages: 0, fixedTools: [], skippedTools: [] });
+    assert.deepEqual(normalizeCopilotRequest(CHAT, malformed, stages()), { body: undefined, droppedMessages: 0, fixedTools: [], skippedTools: [], replayedOpaques: 0 });
   }
 });
 
@@ -158,7 +160,7 @@ test('the composed pass is idempotent and reports nothing on the second run', ()
   const first = normalizeCopilotRequest(CHAT, everyChatDefect(), stages());
   assert.ok(first.body);
   const second = normalizeCopilotRequest(CHAT, first.body, stages());
-  assert.deepEqual(second, { body: undefined, droppedMessages: 0, fixedTools: [], skippedTools: [] });
+  assert.deepEqual(second, { body: undefined, droppedMessages: 0, fixedTools: [], skippedTools: [], replayedOpaques: 0 });
 });
 
 test('a guarded request with no tool array skips the guard without inventing one', () => {
