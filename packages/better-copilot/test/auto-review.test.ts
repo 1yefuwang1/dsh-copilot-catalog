@@ -203,9 +203,11 @@ async function reviewCatalogFixture(customModel?: string) {
   const adapter = new CatalogReviewAdapter(catalog, new Set(customModel === undefined ? [] : [customModel]));
   let fetches = 0;
   const base = minimalDependencies();
+  let startup: Promise<void> = Promise.resolve();
   const plugin = createPlugin({
     ...base, catalog,
     original: { ...base.original, apply(ctx) { ctx.llm.registerAdapter(['github-copilot'], adapter); } },
+    onStartupRefresh: (flight) => { startup = flight; },
     fetcher: async (input) => {
       assert.equal(new URL(String(input)).pathname, '/models', 'no inference or real account network request');
       fetches++;
@@ -221,6 +223,8 @@ async function reviewCatalogFixture(customModel?: string) {
     return plugin.apply(ctx, config);
   } });
   await fiber;
+  // The account catalog is the subject of this fixture: settle its mount refresh.
+  await startup;
   return { llm, adapter, catalog, fiber, fetches: () => fetches };
 }
 

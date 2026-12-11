@@ -23,7 +23,7 @@ for the exact migration table.
 
 | Scope | Runtime baseline |
 | --- | --- |
-| Better Copilot `0.5.11` | Exact DSH and DSH peers `0.2.2-rc.5`; `@earendil-works/pi-ai` peer `^1.3.0`, tested baseline `1.3.0`; Zod `4.6.6` |
+| Better Copilot `0.5.12` | Exact DSH and DSH peers `0.2.2-rc.5`; `@earendil-works/pi-ai` peer `^1.3.0`, tested baseline `1.3.0`; Zod `4.6.6` |
 | Worktrees and root development SDK | DSH and DSH peers `0.2.2-rc.1`; unchanged by the Better Copilot migration |
 
 These are separate runtime baselines, not a claim that both plugins support the
@@ -217,10 +217,16 @@ A release selects **one package**, never the root or multiple packages at once:
 - `@1yefuwang1/dsh-worktrees-vX.Y.Z`
 
 The tag must match its leaf version and repository identity. `dsh-better-copilot` is
-`0.5.11`, prepared for exact DSH `0.2.2-rc.5`, pi-ai peer `^1.3.0`
+`0.5.12`, prepared for exact DSH `0.2.2-rc.5`, pi-ai peer `^1.3.0`
 (tested baseline `1.3.0`) and Zod `4.6.6`. It is published through the
 package-specific staged release workflow; npm availability requires maintainer
-2FA approval. `0.5.11` withdraws the text-only recovery that `0.5.10` added: in a live
+2FA approval. `0.5.12` registers the `github-copilot` and `opencode-go` routes as
+part of the mount and runs the startup catalog refresh afterwards. The mount
+previously awaited discovery before registering anything, so every route was
+unregistered for the refresh's duration and an ACP client's immediate
+`session/new` could fail with `no adapter registered for provider
+"opencode-go"`. `0.5.11` withdraws the
+text-only recovery that `0.5.10` added: in a live
 reproduction the retry stalled exactly like the original attempt and only
 doubled the time each stall cost, because the provider is not dropping a tool
 call — `gemini-4-neon` buffers the whole tool call with no chunks while

@@ -104,12 +104,16 @@ test('search metadata, defaults and registration keep credential writes and requ
     },
     llm: { registerAdapter() { throw new Error('Search must not replace an inference adapter'); } },
   });
-  const mounting = createPlugin(dependencies({ fetcher: dualFetcher(calls) }))
-    .apply(context, Config({}));
+  let startup: Promise<void> = Promise.resolve();
+  const mounting = createPlugin({
+    ...dependencies({ fetcher: dualFetcher(calls) }),
+    onStartupRefresh: (flight) => { startup = flight; },
+  }).apply(context, Config({}));
   assert.equal(registrations.length, 1, 'registered without any credential read');
   assert.equal(registrations[0]!.id, COPILOT_SEARCH_PROVIDER_ID);
   assert.equal(registrations[0]!.available(), true);
   await mounting;
+  await startup;
   // Only the separate discovery step reads; it fails open: no request, no write.
   assert.equal(readAttempts, 1, 'mount-time discovery is the only reader');
   assert.deepEqual(calls, []);
@@ -118,8 +122,12 @@ test('search metadata, defaults and registration keep credential writes and requ
   // The healthy path performs exactly one mount-time catalog request and no search.
   const healthy: (CapturedRequest & { body?: SearchBody })[] = [];
   const healthyFixture = credentialFixture(grant());
-  await createPlugin(dependencies({ fetcher: dualFetcher(healthy) }))
-    .apply(registrationContext(healthyFixture.service, []), Config({}));
+  let healthyStartup: Promise<void> = Promise.resolve();
+  await createPlugin({
+    ...dependencies({ fetcher: dualFetcher(healthy) }),
+    onStartupRefresh: (flight) => { healthyStartup = flight; },
+  }).apply(registrationContext(healthyFixture.service, []), Config({}));
+  await healthyStartup;
   assert.deepEqual(healthy.map((call) => new URL(call.url).pathname), ['/models']);
   assert.equal(healthyFixture.stats.writes, 0);
 });

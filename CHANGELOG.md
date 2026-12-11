@@ -1,5 +1,24 @@
 # Monorepo changelog
 
+## Better Copilot 0.5.12 — adapter routes register before catalog discovery
+
+- Register the `github-copilot` and `opencode-go` routes when the plugin mounts
+  and run the startup catalog refreshes afterwards, instead of awaiting the
+  refreshes first. `apply()` awaited discovery before calling `original.apply()`,
+  so every route stayed unregistered for the refresh's full duration — long
+  enough for a stdio bridge that starts serving as soon as its own services
+  exist (`dsh --profile acp`) to reject an immediate `session/new` with
+  `no adapter registered for provider "opencode-go"`.
+- Discovery, caching and publication semantics are unchanged: one bounded mount
+  refresh per catalog, the last-known selection when a refresh fails, and a
+  revision bump that rebuilds the adapter's profile/model snapshot on every
+  publication. A request that races the flight joins it instead of duplicating
+  it.
+- Opening the persistent catalog store no longer blocks registration either;
+  its reads await the same open promise.
+- `0.5.12` keeps every runtime baseline, credential record key and cache format
+  unchanged.
+
 ## Better Copilot 0.5.11 — the text-only recovery is withdrawn
 
 - Remove the `stallFallback` recovery added in `0.5.10`, along with its async

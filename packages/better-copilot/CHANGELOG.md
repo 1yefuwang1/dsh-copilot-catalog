@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.12 — adapter routes register before catalog discovery
+
+- Register the `github-copilot` and `opencode-go` routes when the plugin
+  mounts, then run the two startup catalog refreshes, instead of awaiting the
+  refreshes first. `apply()` awaited discovery before it ever called
+  `original.apply()`, so every route stayed unregistered for the refresh's full
+  duration — long enough for a bridge that starts serving as soon as its own
+  services exist (`dsh --profile acp`) to reject an immediate `session/new`
+  with `no adapter registered for provider "opencode-go"`.
+- Discovery behaviour is unchanged: both catalogs still refresh once at mount,
+  a failure still publishes the last-known or bundled selection, each
+  publication still bumps the revision that rebuilds the adapter's profile and
+  model snapshot, and a request that arrives during the flight joins that same
+  bounded refresh in the decorated adapter.
+- Opening the persistent catalog store is also off the registration path; its
+  reads await the same open promise.
+- Configuration groups, the cache domain/format and credential record keys are
+  unchanged.
+
 ## 0.5.11 — the text-only recovery is withdrawn
 
 - Remove the `stallFallback` group and the recovery it configured. In a live

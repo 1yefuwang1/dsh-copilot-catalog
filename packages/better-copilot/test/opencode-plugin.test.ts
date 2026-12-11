@@ -89,8 +89,10 @@ function fixture(overrides: FixtureOverrides = {}) {
     prepareCall: async (provider: string, model: string) => ({ model: { provider, id: model, name: model }, stream: async function* () {} }),
     stream: async function* () {},
   };
+  let startup: Promise<void> = Promise.resolve();
   const plugin = createPlugin({
     ...dependencies,
+    onStartupRefresh: (flight) => { startup = flight; },
     original: {
       ...original,
       apply(ctx: unknown, config: unknown) {
@@ -108,7 +110,12 @@ function fixture(overrides: FixtureOverrides = {}) {
     advance(ms: number) { clock += ms; },
     setOpencodeModels(models: Record<string, unknown>[]) { opencodeModels = models; },
     dispose() { for (const release of effects.splice(0)) release(); },
-    apply: () => plugin.apply(ctx as unknown as PluginContext, config as never),
+    /** Mount, then observe the background refresh those assertions depend on. */
+    apply: async () => {
+      const result = await plugin.apply(ctx as unknown as PluginContext, config as never);
+      await startup;
+      return result;
+    },
   };
 }
 

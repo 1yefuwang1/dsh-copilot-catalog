@@ -27,7 +27,7 @@ packages. Their behaviour is consolidated here; see the migration notes below.
 
 ## Compatibility
 
-- Better Copilot `0.5.11`: exact DSH and DSH peer packages `0.2.2-rc.5`.
+- Better Copilot `0.5.12`: exact DSH and DSH peer packages `0.2.2-rc.5`.
 - `@earendil-works/pi-ai`: peer `^1.3.0`, tested baseline `1.3.0`.
 - Zod: `4.6.6`.
 - DSH CLI/host runtime: Node.js `>=24.9.0`.
@@ -46,9 +46,12 @@ affiliated with GitHub, DeepSeek or the pi-ai maintainers.
 ## Installation
 
 Install or link this leaf package, not the monorepo root. Its package name is
-`dsh-better-copilot`. Version `0.5.11` targets exact DSH `0.2.2-rc.5` and is
+`dsh-better-copilot`. Version `0.5.12` targets exact DSH `0.2.2-rc.5` and is
 published through the package-specific staged release workflow; npm availability
-requires maintainer 2FA approval. `0.5.9` captures and replays Copilot's
+requires maintainer 2FA approval. `0.5.12` registers both provider routes at
+mount and runs the startup catalog refresh afterwards, so an automation bridge
+that opens a session immediately no longer races an unregistered route. `0.5.9`
+captures and replays Copilot's
 `reasoning_opaque` reasoning state, the empty text turn its `chat/completions`
 route rejects is repaired, and every wire stage runs over one parse. `0.5.11`
 withdraws the `0.5.10` text-only recovery after a live reproduction showed it
@@ -183,6 +186,11 @@ open, discovery and inference still work without a disk cache.
   including before an expired OAuth grant is refreshed. Network/refresh failure
   preserves that cached list; success replaces it. This is the latest **known**
   list, not a guarantee of present account entitlement.
+- The adapter's provider routes are registered as part of the mount itself; the
+  startup refresh then runs in the background. A listing or call that arrives
+  while it is in flight waits for that same bounded refresh through the
+  decorated adapter, so it still sees a refreshed catalog instead of a stale
+  one.
 - Model listing, resolution and call preparation refresh on demand after
   `catalog.refreshIntervalMs` (default **15 minutes**). A missing model triggers
   one bounded refresh before lookup fails, with a shared **60-second** miss
@@ -202,12 +210,13 @@ discovery. Cache and interval settings are volatile and affect the next refresh;
 disabling persistence does not delete previously saved records. A host restart
 is needed to load an updated plugin implementation, not to adopt a live catalog.
 
-`0.5.11` preserves all existing configuration, credential record keys and the
+`0.5.12` preserves all existing configuration, credential record keys and the
 persisted Copilot cache format; the `messages` and `reasoningOpaque` groups
-default to repairing the wire. OpenCode Go records keep their `kind` discriminator inside the same
-version-1 cache envelope, so no migration or reset is required; the default
-`catalog.providers` includes `opencode-go`, and discovery only runs when that
-route profile exists.
+default to repairing the wire, and moving route registration ahead of the
+startup refresh needs no migration. OpenCode Go records keep their `kind`
+discriminator inside the same version-1 cache envelope, so no migration or
+reset is required; the default `catalog.providers` includes `opencode-go`, and
+discovery only runs when that route profile exists.
 
 ## OpenCode Go model catalog
 

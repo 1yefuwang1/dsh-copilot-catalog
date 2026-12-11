@@ -15,7 +15,7 @@ interface FixtureContext {
   on(event: string, listener: unknown, options?: unknown): { dispose(): void };
   logger?: { info(...args: unknown[]): unknown; warn(...args: unknown[]): unknown };
 }
-type AdapterCall = ['apply', FixtureContext, FixtureConfig, string[]];
+type AdapterCall = ['apply', FixtureContext, FixtureConfig, Record<string, unknown>];
 type LogCall = ['info' | 'warn', ...unknown[]];
 type IdentityCall = 'install' | 'release';
 type Call = AdapterCall | LogCall;
@@ -29,11 +29,13 @@ function fixture(overrides: Partial<FixtureOptions> = {}) {
   const calls: Call[] = [];
   const identityCalls: IdentityCall[] = [];
   const effects: (() => void)[] = [];
+  let startup: Promise<void> = Promise.resolve();
   const config: FixtureConfig = { providers: { get: () => ({ 'github-copilot': {} }) } };
   const original = {
     name: 'llm-pi-ai', Config: FakeAdapterConfig, inject: ['llm'],
     recordKeyFor: () => 'key' as CredentialKey,
-    apply(ctx: FixtureContext, supplied: FixtureConfig) { calls.push(['apply', ctx, supplied, Object.keys(f.catalog)]); return 'adapter-result'; },
+    // The catalog reference, not a key snapshot: registration happens before discovery.
+    apply(ctx: FixtureContext, supplied: FixtureConfig) { calls.push(['apply', ctx, supplied, f.catalog]); return 'adapter-result'; },
   };
   const ctx: FixtureContext = {
     get: (name) => name === 'credentials' ? f.credentials : undefined,
@@ -57,9 +59,16 @@ function fixture(overrides: Partial<FixtureOptions> = {}) {
   const plugin = createPlugin({
     ...runtimeDependencies(original as unknown as OriginalAdapter, { ...f.options, ...overrides }),
     installIdentity,
+    onStartupRefresh: (flight) => { startup = flight; },
   });
+  const settle = () => startup;
+  const mount = async (supplied = Config({ providers: { 'github-copilot': {} } })) => {
+    const result = await plugin.apply(ctx as unknown as PluginContext, supplied as never);
+    await settle();
+    return result;
+  };
   const dispose = () => { for (const release of effects.splice(0)) release(); };
-  return { ...f, plugin, original, ctx, config, calls, identityCalls, dispose };
+  return { ...f, plugin, original, ctx, config, calls, identityCalls, settle, mount, dispose };
 }
 
 test('the merged plugin replaces the adapter and preserves its provider schema', async (t) => {
@@ -70,13 +79,31 @@ test('the merged plugin replaces the adapter and preserves its provider schema',
   assert.equal((f.plugin.Config as unknown as { dict: { providers: unknown } }).dict.providers,
     (FakeAdapterConfig as unknown as { dict: { providers: unknown } }).dict.providers);
   assert.deepEqual(f.plugin.inject, ['llm', 'credentials']);
-  assert.equal(await f.plugin.apply(f.ctx as unknown as PluginContext, Config({ providers: { 'github-copilot': {} } }) as never), 'adapter-result');
+  assert.equal(await f.mount(), 'adapter-result');
   const invocation = f.calls.find((call): call is AdapterCall => call[0] === 'apply');
   assert.ok(invocation);
   assert.equal(invocation[1], f.ctx);
   assert.equal(invocation[2].providers.get()['github-copilot']!.baseURL, 'https://api.enterprise.githubcopilot.com');
   assert.equal(f.config.providers.get()['github-copilot']!.baseURL, undefined);
-  assert.deepEqual(invocation[3], ['gpt-6-sol']);
+  assert.deepEqual(Object.keys(invocation[3]), ['gpt-6-sol']);
+});
+
+test('the adapter registers before the mount refresh settles', async (t) => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const f = fixture({ fetcher: async () => {
+    await gate;
+    return { ok: true, async json() { return { data: [accountItem('gpt-6-sol')] }; } };
+  } });
+  t.after(f.dispose);
+  // A mount that awaited discovery would keep the adapter unregistered behind this gate.
+  assert.equal(await f.plugin.apply(f.ctx as unknown as PluginContext, Config({ providers: { 'github-copilot': {} } }) as never), 'adapter-result');
+  const invocation = f.calls.find((call): call is AdapterCall => call[0] === 'apply');
+  assert.ok(invocation, 'the adapter is applied while discovery is still in flight');
+  assert.equal(f.calls.some((call) => call[0] === 'info'), false, 'the mount settles without waiting for discovery');
+  release();
+  await f.settle();
+  assert.ok(f.calls.some((call) => call[0] === 'info' && String(call[1]).startsWith('Copilot catalog synced')));
 });
 
 test('stream guard policy derives its bound from the route and honors overrides', () => {
@@ -105,7 +132,7 @@ test('stream guard policy derives its bound from the route and honors overrides'
 test('wire identity is installed by default and released with the plugin effect', async (t) => {
   const f = fixture();
   t.after(f.dispose);
-  await f.plugin.apply(f.ctx as unknown as PluginContext, Config({ providers: { 'github-copilot': {} } }) as never);
+  await f.mount();
   assert.deepEqual(f.identityCalls, ['install']);
   f.dispose();
   assert.deepEqual(f.identityCalls, ['install', 'release']);
@@ -120,14 +147,14 @@ test('wire identity opt-out performs no installation and no identity work', asyn
   });
   const f = fixture();
   t.after(f.dispose);
-  await f.plugin.apply(f.ctx as unknown as PluginContext, Config({ providers: { 'github-copilot': {} } }) as never);
+  await f.mount();
   assert.deepEqual(f.identityCalls, []);
 });
 
 test('discovery failure is fail-open without leaking raw OAuth or credential exceptions', async (t) => {
   const f = fixture({ fetcher: async () => { throw new Error('Bearer TOP-SECRET token payload'); } });
   t.after(f.dispose);
-  assert.equal(await f.plugin.apply(f.ctx as unknown as PluginContext, Config({ providers: { 'github-copilot': {} } }) as never), 'adapter-result');
+  assert.equal(await f.mount(), 'adapter-result');
   assert.deepEqual(Object.keys(f.catalog), Object.keys(catalogFixture()));
   const log = JSON.stringify(f.calls.filter((call) => call[0] !== 'apply'));
   assert.ok(log.includes('DISCOVERY_FAILED'));
@@ -139,6 +166,7 @@ test('no credentials and no logger still delegate to original adapter', async (t
   t.after(f.dispose);
   f.ctx = { get: () => undefined, effect: f.ctx.effect, inject: () => undefined, on: f.ctx.on };
   await f.plugin.apply(f.ctx as unknown as PluginContext, Config({ providers: { 'github-copilot': {} } }) as never);
+  await f.settle();
   assert.equal(f.calls.length, 1);
   assert.equal(f.calls[0]![0], 'apply');
 });
@@ -146,9 +174,9 @@ test('no credentials and no logger still delegate to original adapter', async (t
 test('a bounded startup timeout delegates to the adapter', async (t) => {
   const f = fixture({ timeoutMs: 10, fetcher: () => new Promise(() => {}) });
   t.after(f.dispose);
-  await f.plugin.apply(f.ctx as unknown as PluginContext, Config({ providers: { 'github-copilot': {} } }) as never);
-  assert.ok(JSON.stringify(f.calls[0]!).includes('TIMEOUT'));
-  assert.equal(f.calls.at(-1)![0], 'apply');
+  await f.mount();
+  assert.equal(f.calls[0]![0], 'apply', 'registration never waits for discovery');
+  assert.ok(JSON.stringify(f.calls.slice(1)).includes('TIMEOUT'));
 });
 
 test('new model diagnostics escape control characters', async (t) => {
@@ -156,16 +184,17 @@ test('new model diagnostics escape control characters', async (t) => {
     data: [accountItem('gpt-6-sol'), accountItem('unknown\nFORGED-LOG')],
   }) }) });
   t.after(f.dispose);
-  await f.plugin.apply(f.ctx as unknown as PluginContext, Config({ providers: { 'github-copilot': {} } }) as never);
-  const diagnostic = f.calls[0]!.at(-1);
-  assert.equal(diagnostic, '["unknown\\nFORGED-LOG"]');
+  await f.mount();
+  const synced = f.calls.find((call) => call[0] === 'info' && String(call[1]).startsWith('Copilot catalog synced'));
+  assert.ok(synced);
+  assert.equal(synced.at(-1), '["unknown\\nFORGED-LOG"]');
 });
 
 test('validated Enterprise routing survives a failed model listing without changing bundled descriptors', async (t) => {
   const f = fixture({ fetcher: async () => ({ ok: false, status: 503 }) });
   t.after(f.dispose);
   const before = structuredClone(f.catalog);
-  await f.plugin.apply(f.ctx as unknown as PluginContext, Config({ providers: { 'github-copilot': {} } }) as never);
+  await f.mount();
   const invocation = f.calls.find((call): call is AdapterCall => call[0] === 'apply');
   assert.ok(invocation);
   assert.equal(invocation[2].providers.get()['github-copilot']!.baseURL, 'https://api.enterprise.githubcopilot.com');
@@ -183,7 +212,7 @@ test('GHE account routing survives a failed listing as a runtime default without
   } });
   t.after(f.dispose);
   const before = structuredClone(f.catalog);
-  await f.plugin.apply(f.ctx as unknown as PluginContext, Config({ providers: { 'github-copilot': {} } }) as never);
+  await f.mount();
   const invocation = f.calls.find((call): call is AdapterCall => call[0] === 'apply');
   assert.ok(invocation);
   assert.equal(invocation[2].providers.get()['github-copilot']!.baseURL, 'https://copilot-api.msft.ghe.com');
@@ -219,8 +248,7 @@ test('an explicit API-key reference wins over an unrelated stored OAuth account'
     return { value: token };
   };
   f.credentials.readRecord = () => { throw new Error('Explicit API key must bypass the unrelated stored grant'); };
-  await f.plugin.apply(f.ctx as unknown as PluginContext,
-    Config({ providers: { 'github-copilot': { apiKeyEnv: 'SYNTHETIC_COPILOT_TOKEN' } } }) as never);
+  await f.mount(Config({ providers: { 'github-copilot': { apiKeyEnv: 'SYNTHETIC_COPILOT_TOKEN' } } }));
   const invocation = f.calls.find((call): call is AdapterCall => call[0] === 'apply');
   assert.ok(invocation);
   assert.equal(invocation[2].providers.get()['github-copilot']!.baseURL, 'https://api.enterprise.githubcopilot.com');

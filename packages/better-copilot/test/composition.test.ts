@@ -29,6 +29,7 @@ interface Call { config: Record<string, unknown>; ctx: unknown }
 
 function fixture() {
   const calls: Call[] = [];
+  let startup: Promise<void> = Promise.resolve();
   const catalog: Record<string, unknown> = { 'gpt-6-sol': model('gpt-6-sol') };
   const original = {
     name: 'llm-pi-ai',
@@ -49,8 +50,11 @@ function fixture() {
     provider: { id: 'github-copilot', auth: { oauth: {} }, getModels: () => [] } as unknown as BetterCopilotDependencies['provider'],
     headers: Object.freeze({ 'User-Agent': 'GitHubCopilotChat/0.35.0' }),
     installIdentity: () => () => {},
+    onStartupRefresh: (flight) => { startup = flight; },
   };
-  return { calls, catalog, dependencies, original };
+  /** Mount, then observe the background refresh discovery-dependent assertions read. */
+  const settle = () => startup;
+  return { calls, catalog, dependencies, original, settle };
 }
 
 function fakeContext(options: {
@@ -148,7 +152,7 @@ test('one apply registers search, installs the guard transform and delegates exa
 });
 
 test('a discovered Enterprise endpoint becomes a runtime default without changing the caller config', async () => {
-  const { calls, dependencies } = fixture();
+  const { calls, dependencies, settle } = fixture();
   const { ctx } = fakeContext({
     credentials: { readRecord: async () => grant(), resolve: async () => undefined },
     web: { registerSearchProvider: () => () => {} },
@@ -167,6 +171,7 @@ test('a discovered Enterprise endpoint becomes a runtime default without changin
   // Route discovery through an Enterprise account grant.
   (discover.oauth as unknown as { toAuth(): Promise<unknown> }).toAuth = async () => ({ apiKey: 'test-access-token', baseUrl: enterprise });
   const result = await createPlugin(discover).apply(asContext(ctx), config);
+  await settle();
   assert.equal(result, undefined);
   assert.equal(seen.length, 1);
   assert.ok(seen[0]!.endsWith('/models'));
@@ -232,7 +237,7 @@ test('a throwing search registration cannot block the adapter', async () => {
 });
 
 test('discovery failure logs only a controlled reason code and still delegates', async () => {
-  const { calls, dependencies } = fixture();
+  const { calls, dependencies, settle } = fixture();
   const { ctx, logs } = fakeContext({
     credentials: { readRecord: async () => grant(), resolve: async () => undefined },
     web: { registerSearchProvider: () => () => {} },
@@ -243,6 +248,7 @@ test('discovery failure logs only a controlled reason code and still delegates',
   } as BetterCopilotDependencies;
   (failing.oauth as unknown as { toAuth(): Promise<unknown> }).toAuth = async () => ({ apiKey: 'test-access-token', baseUrl: enterprise });
   const result = await createPlugin(failing).apply(asContext(ctx), Config({ providers: {} }) as BetterCopilotConfig);
+  await settle();
   assert.equal(result, undefined);
   assert.equal(calls.length, 1);
   const discoveryWarning = logs.find(([level, message]) => level === 'warn' && String(message).includes('catalog refresh'));

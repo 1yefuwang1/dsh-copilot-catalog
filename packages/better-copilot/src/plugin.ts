@@ -52,6 +52,11 @@ export interface BetterCopilotDependencies extends Omit<BetterCopilotRuntime, 'o
   searchRuntime?: SearchRuntime;
   /** Optional test/embedding persistence seam; the Host normally provides storageDomain. */
   cache?: CatalogCache;
+  /**
+   * Test seam: the mount refresh `apply()` starts but does not await. It
+   * always resolves; a mount never fails for a discovery outcome.
+   */
+  onStartupRefresh?: (flight: Promise<void>) => void;
 }
 
 export interface BetterCopilotPlugin {
@@ -353,7 +358,10 @@ export function createPlugin(dependencies: BetterCopilotDependencies): BetterCop
         async read(scope, signal) { return (await getCache())?.read(scope, signal); },
         async write(scope, entry, signal) { await (await getCache())?.write(scope, entry, signal); },
       };
-      if (config.catalog.cache.get()) await getCache();
+      // Opening the store is not a mount prerequisite: every read goes through
+      // `persistentCache`, which awaits the same open promise, so warming it
+      // here can stay off the registration path.
+      if (config.catalog.cache.get()) void getCache().catch(() => { /* aborted or unavailable: reads degrade */ });
       const credentials = ctx.get('credentials') as CredentialReader | undefined;
       const resolver = credentials as unknown as {
         resolve(reference: CredentialRef): Promise<{ value?: string } | undefined>;
@@ -442,26 +450,41 @@ export function createPlugin(dependencies: BetterCopilotDependencies): BetterCop
         }
       });
 
-      // Two independent catalogs, one bounded mount wait. Each controller keeps
-      // its own last-known selection when its refresh fails.
-      const [result, opencodeResult] = await Promise.all([
-        controller.refresh(),
-        opencodeController === undefined ? Promise.resolve(undefined) : opencodeController.refresh(),
-      ]);
-      if (result?.status === 'synced') {
-        log('info', 'Copilot catalog synced: %d enabled models; unsupported new IDs: %s', result.count, JSON.stringify(result.unsupported));
-      }
-      if (opencodeResult?.status === 'synced') {
-        log('info', 'OpenCode Go catalog synced: %d chat models; unsupported IDs: %s', opencodeResult.count, JSON.stringify(opencodeResult.unsupported));
-      }
-      if (accountEndpoint) log('info', 'Copilot runtime endpoint: %s', accountEndpoint);
       const ensureCatalog = async (provider: string, model: string | undefined, signal?: AbortSignal): Promise<void> => {
         if (provider === 'github-copilot') { await controller.ensure(model, signal); return; }
         if (provider === OPENCODE_GO_PROVIDER) await opencodeController?.ensure(model, signal);
       };
-      return original.apply(adapterContext(ctx, ensureCatalog, createStreamGuardPolicy(config)), {
+
+      // Register the adapter before starting the catalogs. This call is what
+      // puts the routes on `ctx.llm`, so awaiting discovery first kept every
+      // route unregistered for as long as the network took — long enough for an
+      // automation bridge that starts serving as soon as its own services
+      // exist (ACP) to fail `session/new` with NO_ADAPTER. From here discovery
+      // can only change what each route lists, never whether it exists: a
+      // request that races the flight joins that same bounded flight in the
+      // decorated adapter, and each publication bumps `revision`, which rebuilds
+      // the adapter's profile snapshot from the now-live catalog. Each
+      // controller keeps its own last-known selection when its refresh fails.
+      const applied = original.apply(adapterContext(ctx, ensureCatalog, createStreamGuardPolicy(config)), {
         providers: providersFacade(config.providers, () => accountEndpoint, () => revision),
       } as unknown as PluginConfig);
+      // Registration is what unblocks callers, so the refresh is background
+      // work from here: an outcome, including an abort during unload, never
+      // fails a mount that already succeeded.
+      const startupRefresh = Promise.all([
+        controller.refresh(),
+        opencodeController === undefined ? Promise.resolve(undefined) : opencodeController.refresh(),
+      ]).then(([result, opencodeResult]) => {
+        if (result?.status === 'synced') {
+          log('info', 'Copilot catalog synced: %d enabled models; unsupported new IDs: %s', result.count, JSON.stringify(result.unsupported));
+        }
+        if (opencodeResult?.status === 'synced') {
+          log('info', 'OpenCode Go catalog synced: %d chat models; unsupported IDs: %s', opencodeResult.count, JSON.stringify(opencodeResult.unsupported));
+        }
+        if (accountEndpoint) log('info', 'Copilot runtime endpoint: %s', accountEndpoint);
+      }).then(() => undefined, () => undefined);
+      dependencies.onStartupRefresh?.(startupRefresh);
+      return applied;
     },
   };
   return plugin;
