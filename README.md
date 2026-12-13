@@ -23,16 +23,18 @@ for the exact migration table.
 
 | Scope | Runtime baseline |
 | --- | --- |
-| Better Copilot `0.5.12` | Exact DSH and DSH peers `0.2.2-rc.5`; `@earendil-works/pi-ai` peer `^1.3.0`, tested baseline `1.3.0`; Zod `4.6.6` |
-| Worktrees and root development SDK | DSH and DSH peers `0.2.2-rc.1`; unchanged by the Better Copilot migration |
+| Better Copilot `0.5.13` | Exact DSH and DSH peers `0.3.0-rc.1`; `@earendil-works/pi-ai` peer `^1.9.0`, tested baseline `1.9.0`; Cordis `~4.2.0`; Schemastery `~3.20.0`; Zod `4.6.6`; Node.js `^24.22.3 \|\| >=26.13.1` |
+| Better Copilot `0.5.12` (historical) | Exact DSH and DSH peers `0.2.2-rc.5`; `@earendil-works/pi-ai` peer `^1.3.0`, tested baseline `1.3.0`; Zod `4.6.6`; Node.js `>=24.9.0` |
+| Worktrees and root development SDK | DSH and DSH peers `0.2.2-rc.1`; Node.js `>=24.9.0`; unchanged by the Better Copilot migration |
 
-These are separate runtime baselines, not a claim that both plugins support the
+These are separate runtime baselines, not a claim that the packages support the
 same host. Use each leaf's declared host version; do not use compatibility
-exemptions to load a mismatched plugin. Better Copilot's leaf checks use its rc.5
-peers even though shared root development SDK pins remain rc.1.
+exemptions to load a mismatched plugin. Better Copilot's leaf checks run against
+its `0.3.0-rc.1` peers even though shared root development SDK pins remain
+`0.2.2-rc.1`.
 
-- DSH CLI/host runtime: Node.js `>=24.9.0`.
-- Both plugins require the same Node.js `>=24.9.0`; there is no lower library floor.
+- Better Copilot `0.5.13` requires Node.js `^24.22.3 || >=26.13.1`; the root
+  development SDK and Worktrees keep the Node.js `>=24.9.0` floor.
 - Development package manager: **pnpm `11.7.0`**, pinned in the root manifest.
 
 The Copilot plugin resolves the same public pi-ai runtime the DSH adapter uses,
@@ -46,12 +48,15 @@ with GitHub, DeepSeek or the pi-ai maintainers.
 Use DSH's Plugins page or CLI for the intended profile:
 
 ```sh
-# After the registry release exists:
+# Install the registry release (npm availability follows maintainer 2FA approval):
 dsh plugin --profile <profile> add dsh-better-copilot
 ```
 
-Until then, install the packed tarball or link the workspace leaf (see
-[Develop](#develop)); `dsh-better-copilot` is one plugin with one configuration
+`0.5.13` targets exact DSH `0.3.0-rc.1` and is published through the
+package-specific staged release workflow; npm availability requires maintainer
+2FA approval. `0.5.12` remains the release for exact DSH `0.2.2-rc.5`. Until the
+registry version is approved, install the packed tarball or link the workspace
+leaf (see [Develop](#develop)). `dsh-better-copilot` is one plugin with one configuration
 object, and its `providers` map uses the pi-ai adapter's own schema. Search reuses
 `llm-pi-ai/github-copilot`. Sign in through DSH's normal Copilot flow. Worktrees is
 independent; for its unpublished version, follow the [local leaf/tarball instructions](<packages/worktrees/README.md#install-from-this-repository>)
@@ -68,10 +73,14 @@ instead of assuming a registry release exists.
 - It explicitly selects `github-copilot-search`, keeping the shipped HTTP fetch
   provider. Preserve custom fetch selection in a higher-priority override.
 - It uses DSH's ordinary `web_search` tool independently of the conversation model.
-  DSH rc.5 provides a native search-provider picker and provider directory; use
-  that native UI rather than expecting a plugin-specific chooser. The bundle patch
-  still pins `github-copilot-search` explicitly because rc.5 otherwise prefers a
-  route-specific DeepSeek provider while none is configured.
+  DSH `0.3.0-rc.1` provides a native search-provider picker and provider directory;
+  use that native UI rather than expecting a plugin-specific chooser. The bundle patch
+  still pins `github-copilot-search` explicitly because the base profile otherwise
+  prefers a route-specific DeepSeek provider while none is configured.
+- pi-ai `1.9.0` removes about 330 chat model ids across the `1.3.0` → `1.9.0` jump
+  (310 + 22 per the DSH upgrade guides), including 12 `github-copilot` and 12
+  `opencode-go` ids such as `hy3` and `hy4-preview`. Replacement in Models
+  settings, `modelOverrides` or `models` lists is manual; there is no shim.
 - A missing web service, a throwing guard registration, a throwing search
   registration and a throwing identity installer each degrade only that capability;
   the adapter still mounts. The guard is a wire-body transform, so a throwing
@@ -217,10 +226,29 @@ A release selects **one package**, never the root or multiple packages at once:
 - `@1yefuwang1/dsh-worktrees-vX.Y.Z`
 
 The tag must match its leaf version and repository identity. `dsh-better-copilot` is
-`0.5.12`, prepared for exact DSH `0.2.2-rc.5`, pi-ai peer `^1.3.0`
-(tested baseline `1.3.0`) and Zod `4.6.6`. It is published through the
-package-specific staged release workflow; npm availability requires maintainer
-2FA approval. `0.5.12` registers the `github-copilot` and `opencode-go` routes as
+`0.5.13`, prepared for exact DSH `0.3.0-rc.1`, Cordis `~4.2.0`, Schemastery
+`~3.20.0`, pi-ai peer `^1.9.0` (tested baseline `1.9.0`), Zod `4.6.6` and Node.js
+`^24.22.3 || >=26.13.1`. `0.5.13` is published for exact DSH `0.3.0-rc.1` hosts
+through the package-specific staged release workflow; npm availability requires
+maintainer 2FA approval. `0.5.12` remains the published release for exact DSH
+`0.2.2-rc.5` hosts through the same workflow.
+
+`0.5.13` moves the leaf to the `0.3.0-rc.1` stack and derives the
+`llm-pi-ai/<provider>` credential record keys through `credentialKey`, because
+`@deepseek-ai/dsh-llm-pi-ai` no longer exports `recordKeyFor`; stored records and
+the cache format are unchanged. It retires the plugin's synthetic
+`reasoning_opaque` capture by default (`reasoningOpaque.capture: false`) because
+pi-ai `1.9.0` captures and replays the value natively. `reasoningOpaque.enabled`
+remains the master switch for the plugin's own carrier, and `capture: true`
+re-enables it. The replay stage always strips this plugin's
+`dsh-copilot/opaque/v1` markers from eligible Copilot requests, even when the
+carrier is disabled, so `0.5.12` sessions never send the invented entry to
+Copilot; marker-free bodies stay byte-identical. Native replay is upstream pi-ai
+behavior this plugin does not disable. Existing configuration needs no migration
+beyond the optional `reasoningOpaque.capture`, and the pi-ai model-catalog
+removals are a manual migration with no shim.
+
+History: `0.5.12` registers the `github-copilot` and `opencode-go` routes as
 part of the mount and runs the startup catalog refresh afterwards. The mount
 previously awaited discovery before registering anything, so every route was
 unregistered for the refresh's duration and an ACP client's immediate
@@ -238,26 +266,25 @@ larger ones. The preferred stream-guard setting is now the adapter's own
 five-minute idle bound: a large buffered tool call is legitimately silent for
 more than two minutes, so a shorter timeout kills work that would have finished.
 
-`0.5.9` captures the provider-issued `reasoning_opaque` value that Copilot's
-Gemini routes stream and restores it on the same assistant message in later
-requests. The adapter cannot carry it — pi-ai reads `reasoning`,
-`reasoning_content` and `reasoning_text` only — so the wire layer carries it
-through pi-ai's own `reasoning_details` replay channel: capture appends a
-`reasoning.encrypted` entry to the response delta, the harness persists it in its
-replay envelope, and a new single-parse stage moves it back to the top-level
-`reasoning_opaque` field while stripping the synthetic entry. Both halves are
-fail-open and byte-identical when the field is absent, the response is not a
-Copilot event stream, or the new `reasoningOpaque` group is disabled; that group
-defaults to enabled. A live account-level round trip through the pinned pi-ai
-baseline confirms the capture and that Copilot accepts the restored field; no
-live GUI testing is claimed. Synthetic unit and integration tests cover the
-stream rewrite, the replay stage, the installed response hook and the full
-pi-ai round trip. It retains persistent account-scoped Copilot
-catalogs, live registry refresh, native Responses search, wire identity, Gemini
-schema guarding, temperature normalization, builtin Auto review overrides and
-the read-only subagent route badge. Existing configuration, cache domain/version
-and credential keys are unchanged; the `messages` and `reasoningOpaque` groups
-default to repairing the wire, and persisted caches need no migration. It consolidates catalog
+History: `0.5.9` captures the provider-issued `reasoning_opaque` value that
+Copilot's Gemini routes stream and restores it on the same assistant message in
+later requests. In that release the adapter could not carry it — pi-ai read
+`reasoning`, `reasoning_content` and `reasoning_text` only — so the wire layer
+carried it through pi-ai's own `reasoning_details` replay channel: capture
+appends a `reasoning.encrypted` entry to the response delta, the harness
+persists it in its replay envelope, and the single-parse stage moves it back to
+the top-level `reasoning_opaque` field. Both halves are fail-open and
+byte-identical when the field is absent, the response is not a Copilot event
+stream, or the plugin's own carrier is disabled. A live account-level round trip
+through the then-pinned pi-ai baseline confirmed the capture and that Copilot
+accepts the restored field; no live GUI testing is claimed. Synthetic unit and
+integration tests cover the stream rewrite, the replay stage, the installed
+response hook and the full pi-ai round trip. It retains persistent
+account-scoped Copilot catalogs, live registry refresh, native Responses search,
+wire identity, Gemini schema guarding, temperature normalization, builtin Auto
+review overrides and the read-only subagent route badge. Existing configuration,
+cache domain/version and credential keys are unchanged; persisted caches need no
+migration. It consolidates catalog
 `0.2.9`, search `0.1.5` and tool schema `0.1.3`; those three npm versions remain
 published but are no longer built here. Published versions cannot be republished.
 Worktrees is

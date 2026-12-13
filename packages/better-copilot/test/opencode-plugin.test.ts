@@ -48,7 +48,6 @@ function fixture(overrides: FixtureOverrides = {}) {
   const copilotBaselineKeys = Object.keys(discovery.catalog);
   const original = {
     name: 'llm-pi-ai', Config: FakeAdapterConfig, inject: ['llm'],
-    recordKeyFor: () => 'llm-pi-ai/github-copilot',
     apply(ctx: Record<string, unknown>, config: never) {
       applied = { ctx, config: config as never };
       return 'adapter-result';

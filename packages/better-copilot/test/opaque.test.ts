@@ -159,10 +159,56 @@ test('non-assistant messages and unrelated bodies are untouched', () => {
   assert.deepEqual(applyOpaqueReplay(request, settings), { changed: false, replayed: 0 });
 });
 
-test('a disabled group makes both halves inert', async () => {
+test('an omitted capture setting keeps the synthetic capture half on for direct callers', async () => {
+  // `OpaqueSettings.capture` is optional: omitted means enabled, so direct callers
+  // keep the historical behaviour while the plugin passes the schema default false.
+  const out = await drain(captureReasoningOpaque(sourceOf([neonToolCallSse()]), settings));
+  assert.equal(markers(out).length, 1);
+  assert.deepEqual(markers(out)[0], marker(SYNTHETIC_OPAQUE));
+});
+
+test('capture: false turns only the capture half off', async () => {
+  const body = neonToolCallSse();
+  assert.equal(await drain(captureReasoningOpaque(sourceOf([body]), { ...settings, capture: false })), body);
+  // The replay half is gated by `enabled` alone: it still restores and strips.
+  const request = { messages: [{ role: 'assistant', content: 'ok', reasoning_details: [marker('carried')] }] };
+  assert.deepEqual(applyOpaqueReplay(request, { ...settings, capture: false }), { changed: true, replayed: 1 });
+  const assistant = request.messages[0] as Record<string, unknown>;
+  assert.equal(assistant.reasoning_opaque, 'carried');
+  assert.equal(assistant.reasoning_details, undefined);
+});
+
+test('a disabled group makes only the capture half inert', async () => {
   const off = { ...settings, enabled: false };
   const body = neonToolCallSse();
   assert.equal(await drain(captureReasoningOpaque(sourceOf([body]), off)), body);
-  const request = { messages: [{ role: 'assistant', content: 'ok', reasoning_details: [marker('carried')] }] };
-  assert.deepEqual(applyOpaqueReplay(request, off), { changed: false, replayed: 0 });
 });
+
+test('a disabled group still strips its own marker without restoring the value', () => {
+  const off = { ...settings, enabled: false };
+  const request = { messages: [{ role: 'assistant', content: 'ok', reasoning_details: [marker('carried')] }] };
+  assert.deepEqual(applyOpaqueReplay(request, off), { changed: true, replayed: 0 });
+  const assistant = request.messages[0] as Record<string, unknown>;
+  assert.equal(Object.hasOwn(assistant, 'reasoning_opaque'), false, 'a disabled group never restores the value');
+  assert.equal(assistant.reasoning_details, undefined, 'the plugin-owned entry is stripped regardless');
+});
+
+test('a disabled group strips its marker while preserving foreign reasoning details', () => {
+  const foreign = { type: 'reasoning.text', text: 'visible thought' };
+  const request = { messages: [{ role: 'assistant', content: 'ok', reasoning_details: [foreign, marker('carried')] }] };
+  const off = { ...settings, enabled: false };
+  assert.deepEqual(applyOpaqueReplay(request, off), { changed: true, replayed: 0 });
+  const assistant = request.messages[0] as Record<string, unknown>;
+  assert.deepEqual(assistant.reasoning_details, [foreign]);
+  assert.equal(Object.hasOwn(assistant, 'reasoning_opaque'), false);
+});
+
+test('a marker-free body stays unchanged whether or not the group is enabled', () => {
+  for (const enabled of [true, false]) {
+    const native = { messages: [{ role: 'assistant', content: 'ok', reasoning_opaque: 'provider-native' }] };
+    assert.deepEqual(applyOpaqueReplay(native, { ...settings, enabled }), { changed: false, replayed: 0 });
+    const details = { messages: [{ role: 'assistant', content: 'ok', reasoning_details: [{ type: 'reasoning.text', text: 'native' }] }] };
+    assert.deepEqual(applyOpaqueReplay(details, { ...settings, enabled }), { changed: false, replayed: 0 });
+  }
+});
+

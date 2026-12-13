@@ -41,7 +41,7 @@ function dependencies(overrides: Partial<BetterCopilotDependencies> = {}): Bette
     ...runtimeFixture(),
     original: {
       name: 'llm-pi-ai', Config: z.object({ providers: z.dict(z.any()) }), inject: ['llm'],
-      recordKeyFor: () => 'llm-pi-ai/github-copilot', apply: () => Promise.resolve(),
+      apply: () => Promise.resolve(),
     } as unknown as BetterCopilotDependencies['original'],
     catalog: { ...catalogFixture() },
     installIdentity: () => () => {},

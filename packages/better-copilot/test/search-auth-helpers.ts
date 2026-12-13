@@ -3,7 +3,7 @@ import type { CopilotCredentialService } from '../dist/auth.js';
 import type { SearchContext } from '../dist/search-types.js';
 import { createModels, type OAuthAuth, type OAuthCredential } from '@earendil-works/pi-ai';
 import { githubCopilotProvider } from '@earendil-works/pi-ai/providers/github-copilot';
-import { recordKeyFor } from '@deepseek-ai/dsh-llm-pi-ai';
+import { credentialKey } from '@deepseek-ai/dsh-credentials';
 export interface FixtureGrantPayload extends OAuthCredential { availableModelIds?: string[]; enterpriseUrl?: string }
 export interface FixtureGrant { kind: 'grant'; payload: FixtureGrantPayload }
 export interface CredentialFixtureOptions { references?: Record<string, string>; beforeMutation?: () => Promise<void> }
@@ -92,7 +92,10 @@ export function runtimeFixture({ refresh, toAuth }: RuntimeFixtureOptions = {}) 
     toAuth: toAuth ?? ((current) => original.toAuth(current)),
   };
   return {
-    createModels, recordKeyFor,
+    createModels,
+    // 0.3.0-rc.1 keeps `recordKeyFor` internal: derive the same scoped key the
+    // adapter's auth module does, from its public name and the provider id.
+    recordKeyFor: (providerId: string) => credentialKey('llm-pi-ai', providerId),
     provider: { ...provider, auth: { ...provider.auth, oauth } },
     oauth,
     headers: { 'Copilot-Integration-Id': 'vscode-chat', 'User-Agent': 'synthetic-client' },

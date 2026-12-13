@@ -1,5 +1,47 @@
 # Monorepo changelog
 
+## Better Copilot 0.5.13 — support exact DSH 0.3.0-rc.1
+
+- `dsh-better-copilot@0.5.13` targets exact DSH and DSH peer packages
+  `0.3.0-rc.1`; `0.5.12` remains the release for exact DSH `0.2.2-rc.5`. The
+  repository root development SDK and `packages/worktrees` stay on their
+  `0.2.2-rc.1` baseline: these are separate baselines, and only Better Copilot
+  moves. `0.5.13` is published through the package-specific staged release
+  workflow; npm availability requires maintainer 2FA approval.
+- Require Node.js `^24.22.3 || >=26.13.1` for Better Copilot, the host floor of
+  DSH `0.3.0-rc.1`; the root tooling and Worktrees keep `>=24.9.0`. Move the leaf
+  to Cordis `~4.2.0`, Schemastery `~3.20.0` and pi-ai peer `^1.9.0` (tested
+  `1.9.0`).
+- Derive credential record keys through `credentialKey('llm-pi-ai', provider)`
+  from `@deepseek-ai/dsh-credentials`. `@deepseek-ai/dsh-llm-pi-ai` no longer
+  exports `recordKeyFor`, so the plugin builds the same
+  `llm-pi-ai/<provider>` records the adapter used; stored records and the
+  catalog cache format are unchanged.
+- Retire the plugin's synthetic `reasoning_opaque` capture by default
+  (`reasoningOpaque.capture: false`) because pi-ai `1.9.0` captures and replays
+  the value natively. `reasoningOpaque.enabled` remains the master switch for
+  the plugin's own carrier. The replay stage always strips this plugin's
+  `dsh-copilot/opaque/v1` markers from eligible Copilot requests, even when the
+  carrier is disabled, so `0.5.12` sessions never send the invented entry to
+  Copilot; it restores the carried value only while `enabled` is true, and
+  marker-free bodies stay byte-identical. Native replay is upstream pi-ai
+  behavior this plugin does not disable, and `maxOpaqueChars`/`maxMarkers` bound
+  only the synthetic carrier.
+- Cordis `4.2` inject-gates `ctx.root` and exposes the symbol form
+  `ctx[Context.root]`. The production adapter facade is unchanged; only the
+  plugin's tests and fixtures moved to the symbol assertion.
+- CI's `minimum-pi` job now targets the `0.3.0-rc.1` adapter and pi-ai `1.9.0`
+  instead of the `0.2.2-rc.5`/`1.3.0` pair.
+- Upstream migration, not a shim: pi-ai `1.3.0` → `1.9.0` removes about 330 chat
+  model ids (310 in the 1.8.0 catalog update plus 22 in 1.9.0, per the two DSH
+  upgrade guides), including 12 `github-copilot` and 12 `opencode-go` ids such
+  as `hy3` and `hy4-preview`. Replace any removed id in Models settings,
+  `modelOverrides` or `models` lists; there is no automatic replacement, and a
+  stored selection that names a removed id needs the same replacement.
+- No live GUI or live Copilot verification is claimed for this release; the
+  synthetic suites plus the packed-artifact install/boot checks cover the adapter
+  paths.
+
 ## Better Copilot 0.5.12 — adapter routes register before catalog discovery
 
 - Register the `github-copilot` and `opencode-go` routes when the plugin mounts

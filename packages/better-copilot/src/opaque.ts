@@ -3,9 +3,10 @@
  *
  * GitHub Copilot's Gemini routes stream an opaque reasoning signature on the
  * response delta and expect it back on the same assistant message in later
- * requests. The adapter underneath this plugin cannot carry it: pi-ai reads
- * `reasoning`, `reasoning_content` and `reasoning_text`, never
- * `reasoning_opaque`, so the value is discarded the moment a chunk is parsed.
+ * requests. pi-ai 1.9.0 captures and replays the value natively, so this module
+ * is the fallback for hosts whose adapter drops it — and it always strips the
+ * markers older releases wrote (pi-ai used to read only `reasoning`,
+ * `reasoning_content` and `reasoning_text`).
  *
  * The value is carried through the one channel pi-ai does preserve: a
  * `reasoning_details` entry of type `reasoning.encrypted`. pi-ai stores it as
@@ -31,8 +32,14 @@ export const OPAQUE_MARKER_ID = 'dsh-copilot-opaque';
 
 /** One resolved snapshot of the reasoning-state replay group. */
 export interface OpaqueSettings {
-  /** Whether capture and replay run at all. */
+  /** Whether the value is captured and restored at all. Stripping always runs. */
   readonly enabled: boolean;
+  /**
+   * Whether the synthetic capture half runs. An omitted value means enabled, so
+   * direct callers keep the historical default while the plugin passes the
+   * schema default `false`.
+   */
+  readonly capture?: boolean;
   /** Longest opaque value carried; longer values are left alone. */
   readonly maxOpaqueChars: number;
   /** Most opaque values carried in one response. */
@@ -162,7 +169,7 @@ export function captureReasoningOpaque(
   source: ReadableStream<Uint8Array>,
   settings: OpaqueSettings,
 ): ReadableStream<Uint8Array> {
-  if (!settings.enabled) return source;
+  if (!settings.enabled || settings.capture === false) return source;
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   const state = { markers: 0 };
@@ -217,17 +224,19 @@ export function captureReasoningOpaque(
 /**
  * Move every carried opaque value back onto its provider message.
  *
- * The synthetic entry is always stripped, even when no value can be moved: it is
- * this plugin's invention and must never reach the provider. A message that
- * already carries `reasoning_opaque` keeps its value, so a replayed body is
- * idempotent and a provider-written field is never overwritten.
+ * The synthetic entry is always stripped, even when the group is disabled or no
+ * value can be moved: it is this plugin's invention and must never reach the
+ * provider. The carried value is restored only while `enabled` is true, so a
+ * legacy marker can never smuggle provider state through a disabled group. A
+ * message that already carries `reasoning_opaque` keeps its value, so a
+ * replayed body is idempotent and a provider-written field is never overwritten.
  *
  * @param request - the parsed Copilot request body, mutated in place.
  * @param settings - the resolved group snapshot.
  * @returns whether the body changed and how many messages were restored.
  */
 export function applyOpaqueReplay(request: Record<string, unknown>, settings: OpaqueSettings): OpaqueReplayResult {
-  if (!settings.enabled || !Array.isArray(request.messages)) return { changed: false, replayed: 0 };
+  if (!Array.isArray(request.messages)) return { changed: false, replayed: 0 };
   let changed = false;
   let replayed = 0;
   for (const message of request.messages) {
@@ -237,12 +246,14 @@ export function applyOpaqueReplay(request: Record<string, unknown>, settings: Op
     const markers = details.filter((detail) => isOpaqueMarker(detail));
     if (markers.length === 0) continue;
     const kept = details.filter((detail) => !isOpaqueMarker(detail));
-    const current = message.reasoning_opaque;
-    if (typeof current !== 'string' || current.length === 0) {
-      const carried = markers[markers.length - 1]?.data;
-      if (carried !== undefined && carried.length > 0 && carried.length <= settings.maxOpaqueChars) {
-        message.reasoning_opaque = carried;
-        replayed += 1;
+    if (settings.enabled) {
+      const current = message.reasoning_opaque;
+      if (typeof current !== 'string' || current.length === 0) {
+        const carried = markers[markers.length - 1]?.data;
+        if (carried !== undefined && carried.length > 0 && carried.length <= settings.maxOpaqueChars) {
+          message.reasoning_opaque = carried;
+          replayed += 1;
+        }
       }
     }
     if (kept.length === 0) delete message.reasoning_details;

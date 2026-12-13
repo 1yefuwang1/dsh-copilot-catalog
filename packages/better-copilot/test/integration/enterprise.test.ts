@@ -34,6 +34,8 @@ function fakeContext(record: CredentialRecord | undefined, key?: string, ambient
   };
   const ctx = {
     fiber: { entry: { options: { id: 'llm-pi-ai-catalog' } } },
+    // Cordis 4.2 `Service` construction registers through the reflect layer.
+    reflect: { provide() {} },
     get: (name: string) => name === 'credentials' ? credentials
       : name === 'launchEnvironment' && ambientKey ? { get: (ref: string) => ref === 'COPILOT_GITHUB_TOKEN' ? { value: ambientKey, source: 'process' } : undefined } : undefined,
     inject() {},

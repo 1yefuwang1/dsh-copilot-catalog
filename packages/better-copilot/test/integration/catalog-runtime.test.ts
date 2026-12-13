@@ -6,6 +6,7 @@ import { syncCopilotCatalog } from '../../dist/discovery.js';
 import { accountItem, grantFixture } from '../catalog-helpers.js';
 import { GITHUB_COPILOT_MODELS } from '@earendil-works/pi-ai/providers/github-copilot.models';
 import { builtinProviders, getBuiltinModels } from '@earendil-works/pi-ai/providers/all';
+import { credentialKey } from '@deepseek-ai/dsh-credentials';
 import { supportedProtocols } from '@deepseek-ai/dsh-llm-pi-ai';
 
 test('npm peers load a real DSH adapter and its public Copilot OAuth hooks', async () => {
@@ -31,7 +32,8 @@ test('discovery mutates the catalog visible to the real adapter catalog APIs', a
   try {
     const result = await syncCopilotCatalog({ readRecord: async () => grantFixture() }, {
       catalog,
-      recordKey: original.recordKeyFor('github-copilot'),
+      // Derived through the public seam: the adapter's credential scope is its name.
+      recordKey: credentialKey(original.name, 'github-copilot'),
       oauth: {
         refresh: async (value) => value,
         toAuth: async () => ({ apiKey: 'synthetic', baseUrl: 'https://api.individual.githubcopilot.com' }),

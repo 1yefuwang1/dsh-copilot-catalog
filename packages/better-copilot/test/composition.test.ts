@@ -35,7 +35,6 @@ function fixture() {
     name: 'llm-pi-ai',
     Config: FakeAdapterConfig,
     inject: ['llm'],
-    recordKeyFor: (id: string) => `llm-pi-ai/${id}`,
     apply(ctx: unknown, config: Record<string, unknown>) { calls.push({ ctx, config }); return Promise.resolve(); },
   };
   const dependencies: BetterCopilotDependencies = {

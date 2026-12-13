@@ -1,10 +1,12 @@
 import type { Api, Model, OAuthAuth, OAuthCredential } from '@earendil-works/pi-ai';
+import type { CredentialKey } from '@deepseek-ai/dsh-credentials';
+
+export type { CredentialKey } from '@deepseek-ai/dsh-credentials';
 
 export type OriginalAdapter = Pick<typeof import('@deepseek-ai/dsh-llm-pi-ai'),
-  'name' | 'Config' | 'inject' | 'apply' | 'recordKeyFor'>;
+  'name' | 'Config' | 'inject' | 'apply'>;
 export type PluginContext = Parameters<OriginalAdapter['apply']>[0];
 export type PluginConfig = Parameters<OriginalAdapter['apply']>[1];
-export type CredentialKey = ReturnType<OriginalAdapter['recordKeyFor']>;
 export type ModelCatalog = Record<string, Model<Api>>;
 export type CopilotOAuth = Pick<OAuthAuth, 'refresh' | 'toAuth'>;
 export type CopilotGrant = OAuthCredential;

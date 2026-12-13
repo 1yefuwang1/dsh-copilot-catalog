@@ -38,7 +38,10 @@ export interface MessageConfigValue {
 
 /** Carry Copilot's opaque reasoning state across turns through the replay envelope. */
 export interface ReasoningOpaqueConfigValue {
+  /** Master switch for capturing and restoring the value; stripping is unconditional. */
   enabled: Volatile<boolean>;
+  /** Synthetic capture half; off by default because pi-ai 1.9.0 replays natively. */
+  capture: Volatile<boolean>;
   maxOpaqueChars: Volatile<number>;
   maxMarkers: Volatile<number>;
   logFixes: Volatile<boolean>;
@@ -105,6 +108,7 @@ export interface BetterCopilotConfigInput {
   };
   reasoningOpaque?: {
     enabled?: boolean;
+    capture?: boolean;
     maxOpaqueChars?: number;
     maxMarkers?: number;
     logFixes?: boolean;
@@ -175,14 +179,18 @@ export const MessageConfig = z.object({
 
 /**
  * Opaque reasoning-state replay. Copilot streams a provider-issued
- * `reasoning_opaque` value that must come back on the same assistant message;
- * the adapter drops it, so the wire layer carries it through the durable replay
- * envelope. Both halves are self-selecting (they act only when the field is
- * present) and fail-open, so the group is on by default and only ever needs to
- * be switched off for diagnosis.
+ * `reasoning_opaque` value that must come back on the same assistant message.
+ * pi-ai 1.9.0 captures and replays it natively, so this plugin's synthetic
+ * carrier is retired by default (`capture: false`) and kept only as a fallback
+ * for hosts whose adapter drops the value. The wire layer still strips this
+ * plugin's own markers from replayed bodies whatever these settings say;
+ * `enabled` is the master switch for capturing and restoring the value, while
+ * `capture` gates only the synthetic capture half. Both halves are
+ * self-selecting (they act only when the field is present) and fail-open.
  */
 export const ReasoningOpaqueConfig = z.object({
   enabled: z.boolean().default(true).volatile(),
+  capture: z.boolean().default(false).volatile(),
   maxOpaqueChars: z.number().step(1).min(64).max(65_536).default(32_768).volatile(),
   maxMarkers: z.number().step(1).min(1).max(32).default(4).volatile(),
   logFixes: z.boolean().default(false).volatile(),

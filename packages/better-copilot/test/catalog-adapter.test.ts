@@ -359,7 +359,10 @@ test('Cordis fiber owns facade registrations and replace/disposal without duplic
   const fiber = host.plugin({ name: 'catalog-context-owner', inject: ['llm'], apply(ctx: Context) {
     const facade = adapterContext(ctx, async (provider) => { if (provider === COPILOT) refreshes++; });
     assert.equal(facade.fiber, ctx.fiber);
-    assert.equal(facade.root, ctx.root);
+    // In cordis 4.2 `ctx.root` is inject-gated; the symbol is the identity seam.
+    const root = (ctx as unknown as Context)[Context.root];
+    assert.ok(root, 'the root context is reachable through the 4.2 symbol');
+    assert.equal((facade as unknown as Context)[Context.root], root);
     handle = facade.llm.registerAdapter(['synthetic-other'], original);
   } });
   await fiber;

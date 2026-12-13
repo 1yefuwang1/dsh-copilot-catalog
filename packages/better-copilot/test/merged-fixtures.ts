@@ -15,7 +15,7 @@ export function minimalDependencies(overrides: Partial<BetterCopilotDependencies
   return {
     original: {
       name: 'llm-pi-ai', Config: FakeAdapterConfig, inject: ['llm'],
-      recordKeyFor: (id: string) => `llm-pi-ai/${id}`, apply: () => Promise.resolve(),
+      apply: () => Promise.resolve(),
     } as unknown as BetterCopilotDependencies['original'],
     catalog: {},
     oauth: {

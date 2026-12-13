@@ -1,4 +1,4 @@
-import type { CredentialKey, OriginalAdapter, PluginContext } from '../dist/catalog-types.js';
+import type { OriginalAdapter, PluginContext } from '../dist/catalog-types.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import z from '@deepseek-ai/schemastery';
@@ -33,7 +33,6 @@ function fixture(overrides: Partial<FixtureOptions> = {}) {
   const config: FixtureConfig = { providers: { get: () => ({ 'github-copilot': {} }) } };
   const original = {
     name: 'llm-pi-ai', Config: FakeAdapterConfig, inject: ['llm'],
-    recordKeyFor: () => 'key' as CredentialKey,
     // The catalog reference, not a key snapshot: registration happens before discovery.
     apply(ctx: FixtureContext, supplied: FixtureConfig) { calls.push(['apply', ctx, supplied, f.catalog]); return 'adapter-result'; },
   };

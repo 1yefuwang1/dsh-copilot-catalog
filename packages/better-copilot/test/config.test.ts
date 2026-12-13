@@ -92,6 +92,22 @@ test('empty-text repair is on by default and can be turned off for diagnosis', (
   assert.throws(() => Config({ messages: { dropEmpty: 'yes' as never } }));
 });
 
+test('opaque replay keeps its master switch on while the synthetic capture defaults off', () => {
+  const defaults = Config({ providers: {} });
+  assert.equal(defaults.reasoningOpaque.enabled.get(), true);
+  assert.equal(defaults.reasoningOpaque.capture.get(), false, 'pi-ai 1.9.0 replays the value natively');
+  assert.equal(defaults.reasoningOpaque.maxOpaqueChars.get(), 32_768);
+  assert.equal(defaults.reasoningOpaque.maxMarkers.get(), 4);
+  assert.equal(defaults.reasoningOpaque.logFixes.get(), false);
+
+  const capturing = Config({ providers: {}, reasoningOpaque: { capture: true } });
+  assert.equal(capturing.reasoningOpaque.capture.get(), true);
+  const disabled = Config({ providers: {}, reasoningOpaque: { enabled: false } });
+  assert.equal(disabled.reasoningOpaque.enabled.get(), false);
+  assert.equal(disabled.reasoningOpaque.capture.get(), false);
+  assert.throws(() => Config({ providers: {}, reasoningOpaque: { capture: 'yes' as never } }));
+});
+
 test('catalog cache settings are volatile with bounded demand-refresh defaults', () => {
   const defaults = Config();
   assert.equal(defaults.catalog.cache.get(), true);

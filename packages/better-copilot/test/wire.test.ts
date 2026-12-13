@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { MAX_GUARDED_BODY_BYTES } from '../dist/guard.js';
 import { guardCopilotRequestBody } from '../dist/guard.js';
 import { MAX_TRIMMABLE_BODY_BYTES, normalizeCopilotMessages } from '../dist/messages.js';
+import { OPAQUE_MARKER_FORMAT, OPAQUE_MARKER_ID } from '../dist/opaque.js';
 import { normalizeCopilotResponsesStrict } from '../dist/strict.js';
 import { normalizeCopilotTemperature, withCopilotTemperatureSupport } from '../dist/temperature.js';
 import { normalizeCopilotRequest } from '../dist/wire.js';
@@ -27,6 +28,19 @@ const guard = { providers: ['github-copilot'], families: ['gemini'], logFixes: f
 
 /** Every stage enabled; individual tests narrow it. */
 const opaque = { enabled: true, maxOpaqueChars: 8192, maxMarkers: 4 };
+
+/** One assistant turn carrying this plugin's own legacy carrier entry. */
+const markerBody = (): string => JSON.stringify({
+  model: 'gemini-4-argon',
+  messages: [
+    { role: 'user', content: 'hi' },
+    {
+      role: 'assistant',
+      content: 'ok',
+      reasoning_details: [{ type: 'reasoning.encrypted', id: OPAQUE_MARKER_ID, format: OPAQUE_MARKER_FORMAT, data: 'carried' }],
+    },
+  ],
+});
 
 const stages = (over: Partial<Parameters<typeof normalizeCopilotRequest>[2]> = {}) =>
   ({ catalog: catalog(), toolSchema: guard, dropEmptyMessages: true, opaque, ...over });
@@ -169,4 +183,35 @@ test('a guarded request with no tool array skips the guard without inventing one
   const sent = JSON.parse(result.body!);
   assert.equal(Object.hasOwn(sent, 'tools'), false);
   assert.deepEqual(result.fixedTools, []);
+});
+
+test('the opaque stage restores and strips its own marker while the group is enabled', () => {
+  const result = normalizeCopilotRequest(CHAT, markerBody(), stages());
+  assert.equal(result.replayedOpaques, 1);
+  const assistant = JSON.parse(result.body!).messages[1];
+  assert.equal(assistant.reasoning_opaque, 'carried');
+  assert.equal(assistant.reasoning_details, undefined);
+  assert.equal(result.body!.includes(OPAQUE_MARKER_FORMAT), false);
+});
+
+test('the opaque stage still strips the marker when the group is disabled', () => {
+  const disabled = stages({ opaque: { ...opaque, enabled: false } });
+  const result = normalizeCopilotRequest(CHAT, markerBody(), disabled);
+  // The body differs from the adapter's, but nothing is restored from it.
+  assert.equal(result.replayedOpaques, 0);
+  const assistant = JSON.parse(result.body!).messages[1];
+  assert.equal(Object.hasOwn(assistant, 'reasoning_opaque'), false);
+  assert.equal(assistant.reasoning_details, undefined);
+  assert.equal(result.body!.includes(OPAQUE_MARKER_FORMAT), false);
+});
+
+test('a marker-free opaque body stays byte-identical in both states', () => {
+  const body = JSON.stringify({
+    model: 'gemini-4-argon',
+    messages: [{ role: 'assistant', content: 'ok', reasoning_opaque: 'provider-native',
+      reasoning_details: [{ type: 'reasoning.text', text: 'visible thought' }] }],
+  });
+  const untouched = { body: undefined, droppedMessages: 0, fixedTools: [], skippedTools: [], replayedOpaques: 0 };
+  assert.deepEqual(normalizeCopilotRequest(CHAT, body, stages()), untouched);
+  assert.deepEqual(normalizeCopilotRequest(CHAT, body, stages({ opaque: { ...opaque, enabled: false } })), untouched);
 });

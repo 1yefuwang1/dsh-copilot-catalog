@@ -96,8 +96,9 @@ export function normalizeCopilotRequest(url: URL, body: string, stages: CopilotW
   const guard = stages.toolSchema !== undefined && body.length <= MAX_GUARDED_BODY_BYTES
     ? applyToolSchemaDefaults(request, stages.toolSchema)
     : { fixed: [], skipped: [] };
-  // The provider's own `reasoning_opaque` is restored from the durable carrier,
-  // and the carrier entry itself is always removed so it never reaches Copilot.
+  // The durable carrier entry is always removed so this plugin's invention never
+  // reaches Copilot; the provider's own `reasoning_opaque` is restored from it
+  // only while the replay group is enabled.
   const opaque = stages.opaque !== undefined && isChatCompletionsSurface(url) && body.length <= MAX_TRIMMABLE_BODY_BYTES
     ? applyOpaqueReplay(request, stages.opaque)
     : { changed: false, replayed: 0 };

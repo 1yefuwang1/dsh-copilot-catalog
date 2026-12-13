@@ -23,7 +23,6 @@ async function layout() {
     'export const Config = () => ({});',
     'export const apply = () => {};',
     "export const inject = ['llm'];",
-    "export const recordKeyFor = (id) => 'nested/' + id;",
     "export const owner = 'adapter-copy';",
     '',
   ].join('\n'));
@@ -59,7 +58,8 @@ test('the merged runtime loads the adapter, catalog, OAuth and factories from th
   assert.deepEqual(runtime.opencodeGoCatalog, { nestedOpencode: true });
   assert.equal(typeof runtime.oauth.refresh, 'function');
   assert.equal(typeof runtime.oauth.toAuth, 'function');
-  assert.equal(String(runtime.recordKeyFor('github-copilot')), 'nested/github-copilot');
+  // The key is derived from the adapter-resolved name, not from a package export.
+  assert.equal(String(runtime.recordKeyFor('github-copilot')), 'stub-adapter/github-copilot');
   assert.equal(runtime.provider.id, 'github-copilot');
   const created = runtime.createModels({} as never) as unknown as { nested?: boolean };
   assert.equal(created.nested, true, 'createModels comes from the adapter-resolved copy');

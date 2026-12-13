@@ -109,7 +109,7 @@ test('first applicable release-age rules cover both unchanged root rc1 and leaf-
   const rootManifest: PackageManifest = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
   assert.equal(rootManifest.devDependencies?.['@deepseek-ai/dsh-agent'], '0.2.2-rc.1');
   const leaves = await packages();
-  assert.equal(leaves.find(leaf => leaf.path === 'packages/better-copilot')?.manifest.engines?.dsh, '0.2.2-rc.5');
+  assert.equal(leaves.find(leaf => leaf.path === 'packages/better-copilot')?.manifest.engines?.dsh, '0.3.0-rc.1');
   assert.equal(leaves.find(leaf => leaf.path === 'packages/worktrees')?.manifest.engines?.dsh, '0.2.2-rc.1');
   for (const manifest of [rootManifest, ...leaves.map(leaf => leaf.manifest)]) {
     for (const field of ['dependencies', 'devDependencies', 'peerDependencies'] as const) {
@@ -234,7 +234,7 @@ test('root and every plugin use their own exact installed runtime and preserve e
   const rootRuntime = await assertDshSdk(rootFile, rootManifest, pinned);
   assert.equal(rootRuntime.getDshRuntimeVersion(), pinned, 'the private tooling must remain on rc1');
   const baselines: Record<string, string> = {
-    'packages/better-copilot': '0.2.2-rc.5',
+    'packages/better-copilot': '0.3.0-rc.1',
     'packages/worktrees': '0.2.2-rc.1',
   };
   for (const { path, directory, manifest } of await packages()) {
@@ -246,13 +246,13 @@ test('root and every plugin use their own exact installed runtime and preserve e
     assert.equal(evaluatePluginCompatibility(manifest), undefined,
       manifest.name + ' must install on its own runtime without an exemption');
     if (path === 'packages/better-copilot') {
-      assert.equal(manifest.version, '0.5.12');
+      assert.equal(manifest.version, '0.5.13');
       assert.equal(manifest.devDependencies?.['@deepseek-ai/dsh-app-boot'], expected);
       assert.equal(manifest.devDependencies?.['@deepseek-ai/dsh-storage-json'], expected);
-      assert.equal(manifest.peerDependencies?.['@earendil-works/pi-ai'], '^1.3.0');
-      assert.equal(manifest.devDependencies?.['@earendil-works/pi-ai'], '1.3.0');
+      assert.equal(manifest.peerDependencies?.['@earendil-works/pi-ai'], '^1.9.0');
+      assert.equal(manifest.devDependencies?.['@earendil-works/pi-ai'], '1.9.0');
     }
-    for (const other of ['0.2.0-rc.2', '0.2.1-rc.5', '0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.5', '0.2.2', '0.2.1', '0.1.9'].filter(version => version !== expected)) {
+    for (const other of ['0.2.0-rc.2', '0.2.1-rc.5', '0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.5', '0.3.0-rc.1', '0.2.2', '0.2.1', '0.1.9'].filter(version => version !== expected)) {
       const issue = evaluatePluginCompatibility(manifest, {}, other);
       assert.ok(issue, manifest.name + ' must report ' + other + ' as unmet');
       assert.deepEqual(Object.keys(issue.requirements), ['engines.dsh']);
@@ -311,7 +311,7 @@ test('leaf SDK checks reject root fallback and mixed installed versions while al
 test('pi probes select Better Copilot by default, not the private root adapter', () => {
   const expected = createRequire(resolve(root, 'packages/better-copilot/package.json')).resolve('@deepseek-ai/dsh-llm-pi-ai');
   assert.equal(adapterEntryForPackage(), expected);
-  assert.equal(adapterPiVersion(), '1.3.0');
+  assert.equal(adapterPiVersion(), '1.9.0');
 });
 
 test('package-targeted pi probes follow the nested adapter dependency rather than a wrong root', async (t) => {
@@ -335,10 +335,12 @@ test('package-targeted pi probes follow the nested adapter dependency rather tha
   assert.equal(adapterPiVersion(adapterEntryForPackage(leafFile)), '1.3.0', 'only the nested Better adapter is certified');
 });
 
-test('CI pins and probes the Better rc.5 minimum without weakening recursive verification', async () => {
+test('CI pins and probes the Better 0.3.0-rc.1 minimum without weakening recursive verification', async () => {
   const workflow = await readFile(resolve(root, '.github/workflows/ci.yml'), 'utf8');
-  assert.match(workflow, /'@deepseek-ai\/dsh-llm-pi-ai@0\.2\.2-rc\.5>@earendil-works\/pi-ai': 1\.3\.0/u);
-  assert.match(workflow, /run: pnpm exec tsx scripts\/check-pi\.ts 1\.3\.0 packages\/better-copilot/u);
+  assert.match(workflow, /name: Minimum Better Copilot pi-ai 1\.9\.0/u);
+  assert.match(workflow, /# Better Copilot's 0\.3\.0-rc\.1 adapter and published peer range require \^1\.9\.0/u);
+  assert.match(workflow, /'@deepseek-ai\/dsh-llm-pi-ai@0\.3\.0-rc\.1>@earendil-works\/pi-ai': 1\.9\.0/u);
+  assert.match(workflow, /run: pnpm exec tsx scripts\/check-pi\.ts 1\.9\.0 packages\/better-copilot/u);
   assert.doesNotMatch(workflow, /pi-ai.*1\.1\.0/u);
   assert.equal(workflow.match(/run: pnpm run verify/gu)?.length, 2);
 });

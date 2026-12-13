@@ -1,6 +1,6 @@
 import type { AuthContext, CredentialStore, Models, OAuthAuth, Provider } from '@earendil-works/pi-ai';
-import type { recordKeyFor } from '@deepseek-ai/dsh-llm-pi-ai';
 import type { Context } from '@deepseek-ai/cordis';
+import type { CredentialKey } from './catalog-types.js';
 
 export type SearchMode = 'default' | 'live' | 'cached';
 
@@ -31,7 +31,7 @@ export interface CopilotAuthOptions {
 }
 
 export interface SearchRuntime {
-  recordKeyFor: typeof recordKeyFor;
+  recordKeyFor: (providerId: string) => CredentialKey;
   createModels: (options: { credentials: CredentialStore; authContext: AuthContext }) => Models & { setProvider(provider: Provider): void };
   provider: Provider;
   oauth: Pick<OAuthAuth, 'toAuth'>;

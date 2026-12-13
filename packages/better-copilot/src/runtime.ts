@@ -2,6 +2,7 @@ import { createRequire, findPackageJSON } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { OAuthAuth } from '@earendil-works/pi-ai';
+import { credentialKey, isCredentialKeySegment } from '@deepseek-ai/dsh-credentials';
 import type { ModelCatalog, OriginalAdapter } from './catalog-types.js';
 import { createSafeCopilotRefresh } from './refresh.js';
 import type { SearchRuntime } from './search-types.js';
@@ -50,13 +51,13 @@ export async function loadRuntime(options: RuntimeOptions = {}): Promise<BetterC
   try {
     adapterEntry = options.adapterEntry ?? require.resolve('@deepseek-ai/dsh-llm-pi-ai');
   } catch {
-    throw new Error('dsh-better-copilot requires @deepseek-ai/dsh-llm-pi-ai@0.2.2-rc.5; install it in the same profile');
+    throw new Error('dsh-better-copilot requires @deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.1; install it in the same profile');
   }
   const adapterUrl = pathToFileURL(adapterEntry);
   const piManifest = findPackageJSON('@earendil-works/pi-ai', adapterUrl);
   if (!piManifest) throw new Error('Cannot resolve the DSH adapter\'s pi-ai dependency');
   const piRoot = dirname(piManifest);
-  // These are the public providers/* export targets in supported pi-ai >=1.3.0.
+  // These are the public providers/* export targets in supported pi-ai >=1.9.0.
   // No private OAuth module or platform-specific application path is imported.
   const [original, pi, { githubCopilotProvider }, { GITHUB_COPILOT_MODELS: catalog },
     { OPENCODE_GO_MODELS: opencodeGoCatalog }] = await Promise.all([
@@ -68,7 +69,8 @@ export async function loadRuntime(options: RuntimeOptions = {}): Promise<BetterC
   ]);
   const provider = githubCopilotProvider();
   const oauth = provider.auth?.oauth;
-  if (typeof original.apply !== 'function' || typeof original.recordKeyFor !== 'function' ||
+  if (typeof original.apply !== 'function' || typeof original.name !== 'string' ||
+      !isCredentialKeySegment(original.name) ||
       !original.Config || !Array.isArray(original.inject) || !catalog ||
       typeof pi.createModels !== 'function' ||
       typeof oauth?.refresh !== 'function' || typeof oauth.toAuth !== 'function') {
@@ -99,7 +101,7 @@ export async function loadRuntime(options: RuntimeOptions = {}): Promise<BetterC
     catalog: catalog as ModelCatalog,
     opencodeGoCatalog: opencodeGoCatalog as ModelCatalog,
     oauth,
-    recordKeyFor: original.recordKeyFor as SearchRuntime['recordKeyFor'],
+    recordKeyFor: (providerId: string) => credentialKey(original.name, providerId),
     createModels: pi.createModels as SearchRuntime['createModels'],
     provider: guardedProvider as SearchRuntime['provider'],
     headers: identity,

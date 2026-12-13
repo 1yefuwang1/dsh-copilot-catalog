@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.5.13 — support exact DSH 0.3.0-rc.1
+
+- Target exact DSH and DSH peer packages `0.3.0-rc.1`. `0.5.12` remains the
+  release for exact DSH `0.2.2-rc.5`. This release is published through the
+  package-specific staged release workflow; npm availability requires maintainer
+  2FA approval.
+- Require Node.js `^24.22.3 || >=26.13.1`, the DSH `0.3.0-rc.1` host floor, and
+  move the leaf to Cordis `~4.2.0`, Schemastery `~3.20.0` and pi-ai `^1.9.0`
+  (tested `1.9.0`).
+- Derive the `llm-pi-ai/<provider>` credential record keys through
+  `credentialKey` from `@deepseek-ai/dsh-credentials`; the
+  `@deepseek-ai/dsh-llm-pi-ai` root no longer exports `recordKeyFor`. Stored
+  records and the catalog cache format are unchanged.
+- Retire the synthetic `reasoning_opaque` capture by default
+  (`reasoningOpaque.capture: false`) because pi-ai `1.9.0` captures and replays
+  the value natively. `reasoningOpaque.enabled` remains the master switch for the
+  plugin's own carrier. The replay stage now strips this plugin's
+  `dsh-copilot/opaque/v1` markers from eligible Copilot requests even when that
+  carrier is disabled, so `0.5.12` sessions never leak the invented entry;
+  marker-free bodies stay byte-identical.
+- Cordis `4.2` inject-gates `ctx.root`; the production adapter facade is
+  unchanged, and only tests/fixtures use the `ctx[Context.root]` symbol form.
+- CI's `minimum-pi` job targets the `0.3.0-rc.1` adapter and pi-ai `1.9.0`.
+- Upstream note: pi-ai `1.3.0` → `1.9.0` removes about 330 chat model ids (310 +
+  22 per the two DSH upgrade guides), including 12 `github-copilot` and 12
+  `opencode-go` ids such as `hy3` and `hy4-preview`. Replace removed ids in
+  Models settings, `modelOverrides` and `models` lists; there is no automatic
+  replacement or shim.
+
 ## 0.5.12 — adapter routes register before catalog discovery
 
 - Register the `github-copilot` and `opencode-go` routes when the plugin

@@ -1,4 +1,5 @@
 import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment';
+import { isCredentialKeySegment } from '@deepseek-ai/dsh-credentials';
 import { createCopilotAuthResolver } from './auth.js';
 import { createConfig, type BetterCopilotConfig, type BetterCopilotConfigSchema, type ProviderProfile, type ProvidersValue } from './config.js';
 import { DiscoveryError, syncCopilotCatalog } from './discovery.js';
@@ -93,6 +94,7 @@ function messageSettings(config: BetterCopilotConfig['messages']): { dropEmpty: 
 function opaqueSettings(config: BetterCopilotConfig['reasoningOpaque']): OpaqueSettings {
   return {
     enabled: config.enabled.get(),
+    capture: config.capture.get(),
     maxOpaqueChars: config.maxOpaqueChars.get(),
     maxMarkers: config.maxMarkers.get(),
   };
@@ -148,7 +150,8 @@ export function providersFacade(source: ProvidersValue, endpoint: string | undef
 
 export function createPlugin(dependencies: BetterCopilotDependencies): BetterCopilotPlugin {
   const { original } = dependencies;
-  if (typeof original?.apply !== 'function' || typeof original.recordKeyFor !== 'function' ||
+  if (typeof original?.apply !== 'function' || typeof original.name !== 'string' ||
+      !isCredentialKeySegment(original.name) ||
       !original.Config || !Array.isArray(original.inject)) {
     throw new Error('Incompatible DSH/pi-ai runtime; see the supported versions in README');
   }
@@ -265,12 +268,16 @@ export function createPlugin(dependencies: BetterCopilotDependencies): BetterCop
         ctx.effect(() => installCopilotRequestTransform(transform), 'copilot: tool-schema wire normalization');
       });
 
-      // 3. Reasoning-state capture: Copilot streams a provider-issued
-      //    `reasoning_opaque` value that must return on the same assistant
-      //    message. The adapter drops it, so the value is carried through pi-ai's
-      //    structured reasoning-details channel, which the harness persists in its
-      //    replay envelope. Capture is fail-open: anything that is not a Copilot
-      //    event stream is returned exactly as the transport produced it.
+      // 3. Reasoning-state capture: pi-ai 1.9 replays the provider-issued
+      //    `reasoning_opaque` value natively, so this plugin's synthetic carrier
+      //    is off by default (`reasoningOpaque.capture`). It stays available for
+      //    hosts whose adapter drops the value: the carrier rides pi-ai's
+      //    structured reasoning-details channel, which the harness persists in
+      //    its replay envelope. The hook stays registered for the plugin's
+      //    lifetime, so a live `capture` toggle takes effect without a restart.
+      //    Capture is fail-open: anything that is not a Copilot event stream is
+      //    returned exactly as the transport produced it. The wire layer still
+      //    strips this plugin's own markers regardless of these settings.
       contain('reasoning opaque', 'Copilot reasoning-state capture', () => {
         const transform: CopilotResponseTransform = (response, { url }) => {
           if (!isChatCompletionsSurface(url) || !response.ok || response.body === null) return undefined;
@@ -283,7 +290,7 @@ export function createPlugin(dependencies: BetterCopilotDependencies): BetterCop
             log('warn', 'better-copilot: skipped reasoning-state capture after an internal error');
             return undefined;
           }
-          if (!settings.enabled) return undefined;
+          if (!settings.enabled || settings.capture === false) return undefined;
           return new Response(captureReasoningOpaque(response.body, settings), {
             status: response.status,
             statusText: response.statusText,

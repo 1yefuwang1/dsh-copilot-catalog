@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { Context } from '@deepseek-ai/cordis';
 import { createModels } from '@earendil-works/pi-ai';
 import { WebRuntime } from '@deepseek-ai/dsh-web';
-import { recordKeyFor } from '@deepseek-ai/dsh-llm-pi-ai';
+import { credentialKey } from '@deepseek-ai/dsh-credentials';
 import { loadRuntime } from '../../dist/runtime.js';
 import { COPILOT_SEARCH_PROVIDER_ID } from '../../dist/provider.js';
 import { createPlugin } from '../../dist/plugin.js';
@@ -19,7 +19,7 @@ const resultBody = () => ({ status: 'completed', output: [
   ] } },
   { id: 'msg_synthetic', type: 'message', status: 'completed', content: [{ type: 'output_text', text: 'Synthetic answer', annotations: [] }] },
 ] });
-/** Parse the same plain provider ids the shipped cordis.patch.yml supplies; rc.5 yields live volatile refs. */
+/** Parse the same plain provider ids the shipped cordis.patch.yml supplies; 0.3.0-rc.1 yields live volatile refs. */
 const webConfig = () => WebRuntime.Config({ searchProvider: COPILOT_SEARCH_PROVIDER_ID, fetchProvider: 'http' });
 
 /** The merged plugin also injects a web service and installs guard/identity seams. */
@@ -36,8 +36,9 @@ function mergedContext(service: CopilotCredentialService, web: { registerSearchP
 test('runtime uses the adapter-resolved real public pi-ai collection and unchanged credential key', async () => {
   const runtime = await loadRuntime();
   assert.equal(runtime.createModels, createModels);
-  assert.equal(runtime.recordKeyFor, recordKeyFor);
+  // The adapter no longer exports `recordKeyFor`; the runtime derives the same key.
   assert.equal(String(runtime.recordKeyFor('github-copilot')), 'llm-pi-ai/github-copilot');
+  assert.equal(runtime.recordKeyFor('github-copilot'), credentialKey('llm-pi-ai', 'github-copilot'));
   assert.equal(runtime.provider.id, 'github-copilot');
   const auth = await runtime.oauth.toAuth({ type: 'oauth', access: token(), refresh: 'synthetic', expires: 0 });
   assert.equal(auth.baseUrl, enterprise);
@@ -100,7 +101,7 @@ test('GHE search resolves and refreshes real public auth through the actual DSH 
   } finally { dispose(); }
 });
 
-test('rc.5 web selection and account credentials are resolved again without remounting', async () => {
+test('0.3.0-rc.1 web selection and account credentials are resolved again without remounting', async () => {
   const runtime = await loadRuntime();
   const host = new Context();
   const config = webConfig();
@@ -139,7 +140,7 @@ test('rc.5 web selection and account credentials are resolved again without remo
   } finally { dispose(); }
 });
 
-test('rc.5 web directory lists Copilot and reports search registration/disposal while preserving result limits', async () => {
+test('0.3.0-rc.1 web directory lists Copilot and reports search registration/disposal while preserving result limits', async () => {
   const runtime = await loadRuntime();
   const host = new Context();
   let directoryChanges = 0;
@@ -175,10 +176,10 @@ test('rc.5 web directory lists Copilot and reports search registration/disposal 
   await assert.rejects(web.search({ query: 'after disposal' }), (error) => error instanceof Error && 'code' in error && error.code === 'WEB_PROVIDER_CONFIGURED_MISSING');
 });
 
-test('rc.5 route-preferred selection still honors the pinned Copilot search provider', async () => {
+test('0.3.0-rc.1 route-preferred selection still honors the pinned Copilot search provider', async () => {
   const runtime = await loadRuntime();
   const host = new Context();
-  // rc.5 makes the seam prefer a DeepSeek provider for the request's model route
+  // 0.3.0-rc.1 makes the seam prefer a DeepSeek provider for the request's model route
   // while none is configured; the shipped patch pins Copilot search instead.
   const web = new WebRuntime(host, webConfig());
   const fixture = credentialFixture(grant());
@@ -207,7 +208,7 @@ test('rc.5 route-preferred selection still honors the pinned Copilot search prov
   try {
     fallbackDispose = web.registerSearchProvider(fallback);
     const result = await web.search({ query: 'pinned route selection', maxResults: 1, llmProvider: 'github-copilot' });
-    assert.equal(fallbackCalls, 0, 'the explicit searchProvider pin outranks rc.5 route preference');
+    assert.equal(fallbackCalls, 0, 'the explicit searchProvider pin outranks the 0.3.0-rc.1 route preference');
     assert.deepEqual(dispatched, [enterprise]);
     assert.equal(result.sources.length, 1);
     assert.equal(result.sources[0]?.url, 'https://example.invalid/one');
