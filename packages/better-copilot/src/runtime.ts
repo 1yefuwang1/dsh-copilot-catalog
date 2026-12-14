@@ -51,7 +51,7 @@ export async function loadRuntime(options: RuntimeOptions = {}): Promise<BetterC
   try {
     adapterEntry = options.adapterEntry ?? require.resolve('@deepseek-ai/dsh-llm-pi-ai');
   } catch {
-    throw new Error('dsh-better-copilot requires @deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.1; install it in the same profile');
+    throw new Error('dsh-better-copilot requires @deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.2; install it in the same profile');
   }
   const adapterUrl = pathToFileURL(adapterEntry);
   const piManifest = findPackageJSON('@earendil-works/pi-ai', adapterUrl);

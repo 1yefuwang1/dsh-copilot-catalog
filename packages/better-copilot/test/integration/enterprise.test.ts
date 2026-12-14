@@ -22,7 +22,7 @@ const gheToken = 'synthetic-token;proxy-ep=copilot-api.msft.ghe.com';
 function fakeContext(record: CredentialRecord | undefined, key?: string, ambientKey?: string) {
   const registrations: { routes: AdapterRegistration[0]; adapter: AdapterRegistration[1] }[] = [];
   const effects: (() => void)[] = [];
-  // The rc.1 adapter prepares request headers through the `llm-pi-ai/request-headers`
+  // The rc.2 adapter prepares request headers through the `llm-pi-ai/request-headers`
   // waterfall, so the fake context must compose listeners like the real one.
   const listeners = new Map<string, ((...args: unknown[]) => unknown)[]>();
   const credentials = {

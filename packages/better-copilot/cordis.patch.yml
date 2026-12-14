@@ -4,9 +4,10 @@
 - id: llm-pi-ai
   name: '@deepseek-ai/dsh-llm-pi-ai'
   disabled: true
-# Select the search provider explicitly: since DSH 0.3.0-rc.1 the base profile
-# composes no search provider and the web seam prefers a route-specific DeepSeek
-# provider, so pin Copilot search here to keep selection deterministic.
+# Select the search provider explicitly: since DSH 0.3.0-rc.1 (still true in
+# 0.3.0-rc.2) the base profile composes no search provider and the web seam
+# prefers a route-specific DeepSeek provider, so pin Copilot search here to keep
+# selection deterministic.
 # This does not replace an LLM adapter or change its model/provider configuration.
 - id: web
   name: '@deepseek-ai/dsh-web'

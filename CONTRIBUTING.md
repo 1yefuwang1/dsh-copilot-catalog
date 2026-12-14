@@ -1,7 +1,7 @@
 # Contributing
 
-Use **pnpm 11.7.0**. Better Copilot `0.5.13` requires Node.js
-**`^24.22.3 || >=26.13.1`**, the DSH `0.3.0-rc.1` host floor; the root
+Use **pnpm 11.7.0**. Better Copilot `0.5.14` requires Node.js
+**`^24.22.3 || >=26.13.1`**, the DSH `0.3.0-rc.2` host floor; the root
 development SDK and Worktrees keep the Node.js **24.9.0+** floor, and there is no
 lower library floor. Run each package's DSH integration and CLI commands on its
 own host minimum. CI gates Node 24 on Linux, macOS and Windows. From the root:
@@ -29,15 +29,15 @@ from a leaf, or add a dependency on an unpublished/private workspace package.
 
 ## Runtime boundaries
 
-- Keep runtime baselines separate: Better Copilot `0.5.13` targets exact DSH/DSH
-  peers `0.3.0-rc.1`, Cordis `~4.2.0`, Schemastery `~3.20.0`, pi-ai peer
+- Keep runtime baselines separate: Better Copilot `0.5.14` targets exact DSH/DSH
+  peers `0.3.0-rc.2`, Cordis `~4.2.0`, Schemastery `~3.20.0`, pi-ai peer
   `^1.9.0` (tested baseline `1.9.0`), Zod `4.6.6` and Node.js
   `^24.22.3 || >=26.13.1`; the root development SDK and Worktrees remain on
   `0.2.2-rc.1` and Node.js `>=24.9.0`. Resolve Better Copilot checks against its
   leaf peers, not the root SDK. Do not add compatibility exemptions or widen host
   support based on root-only checks. `0.5.12` remains the release for exact DSH
-  `0.2.2-rc.5`, and `0.5.13` is published for exact DSH `0.3.0-rc.1` through the
-  staged release workflow.
+  `0.2.2-rc.5`, and `0.5.13` is the previous release for exact DSH `0.3.0-rc.1`,
+  published through the staged release workflow.
 - Preserve existing configuration, cache domain/format version and credential
   keys. Persisted caches need no conversion or reset; OpenCode Go records add a
   `kind` discriminator to the same version-1 envelope.
@@ -46,14 +46,16 @@ from a leaf, or add a dependency on an unpublished/private workspace package.
   metadata scoped by the exact listing URL. Do not add an entitlement probe, an
   inference request or a credential read to discovery. Disabling
   `catalog.providers` or omitting the route profile must stay a complete opt-out.
-  Use the `0.3.0-rc.1` native search-provider picker/directory, not a new custom
+  Use the `0.3.0-rc.2` native search-provider picker/directory, not a new custom
   UI or metadata feature. Keep the explicit `searchProvider` pin in the bundle
   patch: the base profile prefers a route-specific DeepSeek provider while none is
   configured. Keep the subagent badge read-only while it shows the full
   provider/model/effort route.
-- `0.5.13` is published for exact DSH `0.3.0-rc.1` through the package-specific
+- `0.5.14` is published for exact DSH `0.3.0-rc.2` through the package-specific
   staged release workflow; npm availability requires maintainer 2FA approval.
-  `0.5.12` remains the published release for DSH `0.2.2-rc.5`. Do not describe
+  `0.5.12` remains the published release for DSH `0.2.2-rc.5`, and `0.5.13` for
+  DSH `0.3.0-rc.1`. `0.5.14` changes no behaviour, API, configuration,
+  credential key or catalog-cache format. Do not describe
   synthetic checks as live GUI or account testing. Native pi-ai `1.9.0`
   `reasoning_opaque` replay is upstream behavior this plugin does not disable.
 - Never modify signed app files, active profiles or real credential files during
