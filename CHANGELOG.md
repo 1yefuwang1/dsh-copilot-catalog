@@ -1,5 +1,38 @@
 # Monorepo changelog
 
+## Better Copilot 0.5.15 — support exact DSH 0.3.0-rc.3
+
+- `dsh-better-copilot@0.5.15` targets exact DSH and DSH peer packages
+  `0.3.0-rc.3`. `0.5.14` remains the previous release for exact DSH
+  `0.3.0-rc.2` hosts and is the older published npm version; `0.5.13` remains
+  for exact DSH `0.3.0-rc.1` and `0.5.12` for exact DSH `0.2.2-rc.5`. The
+  repository root development SDK and `packages/worktrees` stay on their
+  `0.2.2-rc.1` baseline: these are separate baselines, and only Better Copilot
+  moves.
+- OpenCode Go catalog discovery now gives the listing's latest display name
+  precedence over the installed pi-ai descriptor for known model ids, so
+  `deepseek-v4.1-flash` shows "DeepSeek V4.1 Flash 1214" while retaining the
+  installed descriptor's wire compatibility.
+- `0.5.15` is published through the package-specific staged release workflow;
+  npm availability requires maintainer 2FA approval.
+- Keep Node.js `^24.22.3 || >=26.13.1`, Cordis `~4.2.0`, Schemastery
+  `~3.20.0`, pi-ai peer `^1.9.0` (tested `1.9.0`) and Zod `4.6.6` unchanged.
+  The workspace allowlist covers the resolved patch releases
+  cordis-plugin-loader `1.2.1`, cosmokit `1.10.1` and schemastery `3.20.1` with
+  exact entries.
+- No API, configuration, credential-key or catalog-cache-format change.
+  Existing configuration and persisted state written by `0.5.14` are
+  preserved, with no migration or reset.
+- Upstream note: `0.3.0-rc.3` changes Chat preset tools and working-directory
+  context, Computer Use defaults and skill precedence, and user-question flows.
+  None is a Better Copilot surface, so no plugin migration applies.
+- CI's `minimum-pi` job targets the `0.3.0-rc.3` adapter and pi-ai `1.9.0`, and
+  the runtime leaf error/diagnostic names
+  `@deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.3`.
+- No live GUI or live Copilot verification is claimed for this release; the
+  synthetic suites plus the packed-artifact install/boot checks cover the
+  adapter paths.
+
 ## Better Copilot 0.5.14 — support exact DSH 0.3.0-rc.2
 
 - `dsh-better-copilot@0.5.14` targets exact DSH and DSH peer packages

@@ -42,22 +42,23 @@ unintended credential writes privately to [the maintainer](https://github.com/1y
 Use [GitHub's private vulnerability reporting](https://github.com/1yefuwang1/dsh-copilot-catalog/security/advisories/new)
 if enabled; do not open a public issue containing sensitive details.
 
-Better Copilot `0.5.14` targets exact DSH/DSH peers `0.3.0-rc.2`, pi-ai peer
+Better Copilot `0.5.15` targets exact DSH/DSH peers `0.3.0-rc.3`, pi-ai peer
 `^1.9.0` (tested baseline `1.9.0`), Cordis `~4.2.0`, Schemastery `~3.20.0` and
 Zod `4.6.6`. Worktrees and the root development SDK remain on DSH `0.2.2-rc.1`;
 these are separate runtime baselines, not interchangeable host support. Do not
-use compatibility exemptions. Better Copilot `0.5.14` requires Node.js
+use compatibility exemptions. Better Copilot `0.5.15` requires Node.js
 `^24.22.3 || >=26.13.1`; the Worktrees plugin and root development SDK keep the
 Node.js `>=24.9.0` floor; there is no lower library floor. Review lockfile changes
 and restart the host after upgrading/removing a backend plugin.
 
-Version `0.5.14` is published for exact DSH `0.3.0-rc.2` hosts through the
+Version `0.5.15` is published for exact DSH `0.3.0-rc.3` hosts through the
 package-specific staged release workflow; npm availability requires maintainer
-2FA approval. `0.5.13` remains the previous published release for exact DSH
-`0.3.0-rc.1` hosts, and `0.5.12` for exact DSH `0.2.2-rc.5` hosts, through the
-same workflow. `0.5.14` is a version-baseline retarget with no behaviour,
-configuration or credential-key change, so persisted state written by `0.5.13`
-needs no migration. No live GUI testing is claimed; a live account-level
+2FA approval. `0.5.14` remains the previous published release for exact DSH
+`0.3.0-rc.2` hosts, `0.5.13` for exact DSH `0.3.0-rc.1` hosts, and `0.5.12` for
+exact DSH `0.2.2-rc.5` hosts, through the same workflow. `0.5.15` changes
+OpenCode Go discovered model display names and keeps the configuration,
+credential-key and catalog-cache formats, so persisted state written by
+`0.5.14` needs no migration. No live GUI testing is claimed; a live account-level
 round trip covers the opaque reasoning replay on the `0.5.12` baseline. Existing
 configuration, cache domain/format version and credential record keys are
 preserved; the plugin derives the `llm-pi-ai/<provider>` keys through

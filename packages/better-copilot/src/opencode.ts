@@ -295,8 +295,9 @@ function compatFor(api: OpencodeProtocol, metadata: OpencodeMetadata): Model<Api
 /**
  * Build the pi-ai catalog for one normalized listing. Known ids keep the
  * installed descriptor (its protocol compatibility is richer than liveness
- * metadata); only newly advertised ids are rebuilt. The result replaces the
- * route's list, so removed ids disappear until the next successful fetch.
+ * metadata) but adopt the listing's latest display name; only newly advertised
+ * ids are rebuilt. The result replaces the route's list, so removed ids
+ * disappear until the next successful fetch.
  */
 export function selectOpencodeModels(catalog: readonly OpencodeMetadata[], baseline: ModelCatalog): OpencodeSelection {
   if (!baseline || typeof baseline !== 'object') throw new TypeError('An installed OpenCode Go catalog is required');
@@ -306,7 +307,7 @@ export function selectOpencodeModels(catalog: readonly OpencodeMetadata[], basel
     const known = Object.hasOwn(baseline, metadata.id) ? baseline[metadata.id] : undefined;
     if (known !== undefined) {
       if (!metadata.tools) { unsupported.add(metadata.id); continue; }
-      models[metadata.id] = known;
+      models[metadata.id] = { ...known, name: metadata.name };
       continue;
     }
     if (!metadata.tools || metadata.apis.length === 0) { unsupported.add(metadata.id); continue; }

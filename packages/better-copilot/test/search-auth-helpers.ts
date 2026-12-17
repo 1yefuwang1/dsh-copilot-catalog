@@ -93,7 +93,7 @@ export function runtimeFixture({ refresh, toAuth }: RuntimeFixtureOptions = {}) 
   };
   return {
     createModels,
-    // 0.3.0-rc.2 keeps `recordKeyFor` internal: derive the same scoped key the
+    // 0.3.0-rc.3 keeps `recordKeyFor` internal: derive the same scoped key the
     // adapter's auth module does, from its public name and the provider id.
     recordKeyFor: (providerId: string) => credentialKey('llm-pi-ai', providerId),
     provider: { ...provider, auth: { ...provider.auth, oauth } },

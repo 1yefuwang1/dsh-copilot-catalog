@@ -122,7 +122,7 @@ test('cost mapping converts retention write maps, context overrides and partial 
   ]);
 });
 
-test('selection keeps installed descriptors, rebuilds only new ids and drops withdrawn models', () => {
+test('selection keeps installed descriptors with the latest name, rebuilds new ids and drops withdrawn models', () => {
   const baseline = opencodeCatalogFixture();
   const normalized = normalizeOpencodeCatalog(opencodeDocument(
     opencodeItem('glm-5.3'),
@@ -134,7 +134,10 @@ test('selection keeps installed descriptors, rebuilds only new ids and drops wit
   assert.ok(normalized);
   const selection = selectOpencodeModels(normalized.data, baseline);
   assert.deepEqual(Object.keys(selection.models), ['glm-5.3', 'kimi-k3.1-pro']);
-  assert.equal(selection.models['glm-5.3'], baseline['glm-5.3'], 'installed compatibility metadata is preserved');
+  const retained = selection.models['glm-5.3']!;
+  assert.equal(retained.name, 'glm-5.3 display', 'the discovered name takes precedence over the installed label');
+  assert.deepEqual({ ...retained, name: baseline['glm-5.3']!.name }, baseline['glm-5.3'],
+    'installed compatibility metadata is otherwise preserved');
   const discovered = selection.models['kimi-k3.1-pro']!;
   assert.equal(discovered.api, 'openai-completions');
   assert.equal(discovered.provider, 'opencode-go');
