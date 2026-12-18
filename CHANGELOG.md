@@ -1,5 +1,32 @@
 # Monorepo changelog
 
+## Better Copilot 0.5.16 — support exact DSH 0.3.0-rc.4
+
+- `dsh-better-copilot@0.5.16` targets exact DSH and DSH peer packages
+  `0.3.0-rc.4`. `0.5.15` remains the previous release for exact DSH
+  `0.3.0-rc.3` hosts and is the older published npm version; `0.5.14` remains
+  for exact DSH `0.3.0-rc.2`, `0.5.13` for `0.3.0-rc.1` and `0.5.12` for
+  `0.2.2-rc.5`. The repository root development SDK and `packages/worktrees`
+  stay on their `0.2.2-rc.1` baseline: these are separate baselines, and only
+  Better Copilot moves.
+- `0.5.16` is published through the package-specific staged release workflow;
+  npm availability requires maintainer 2FA approval.
+- Version-baseline retarget only: no plugin behaviour, API, configuration,
+  credential-key or catalog-cache-format change. Existing configuration and
+  persisted state written by `0.5.15` are preserved, with no migration or reset.
+- Keep Node.js `^24.22.3 || >=26.13.1`, Cordis `~4.2.0`, Schemastery
+  `~3.20.0`, pi-ai peer `^1.9.0` (tested `1.9.0`) and Zod `4.6.6` unchanged.
+  The workspace release-age allowlist covers the new exact `0.3.0-rc.4` pins.
+- Upstream note: `0.3.0-rc.4` makes the Bash tool's `description` optional at
+  execution time while the model-facing schema still requires it. It is not a
+  Better Copilot surface, so no plugin migration applies.
+- CI's `minimum-pi` job targets the `0.3.0-rc.4` adapter and pi-ai `1.9.0`, and
+  the runtime leaf error/diagnostic names
+  `@deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.4`.
+- No live GUI or live Copilot verification is claimed for this release; the
+  synthetic suites plus the packed-artifact install/boot checks cover the
+  adapter paths.
+
 ## Better Copilot 0.5.15 — support exact DSH 0.3.0-rc.3
 
 - `dsh-better-copilot@0.5.15` targets exact DSH and DSH peer packages

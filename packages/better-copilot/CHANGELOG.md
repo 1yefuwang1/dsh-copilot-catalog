@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.16 — support exact DSH 0.3.0-rc.4
+
+- Target exact DSH and DSH peer packages `0.3.0-rc.4`. `0.5.15` remains the
+  previous release for exact DSH `0.3.0-rc.3` hosts, `0.5.14` for `0.3.0-rc.2`,
+  `0.5.13` for `0.3.0-rc.1` and `0.5.12` for `0.2.2-rc.5`. This version is
+  published through the package-specific staged release workflow; npm
+  availability requires maintainer 2FA approval.
+- Keep Node.js `^24.22.3 || >=26.13.1`, Cordis `~4.2.0`, Schemastery
+  `~3.20.0`, pi-ai peer `^1.9.0` (tested `1.9.0`) and Zod `4.6.6` unchanged.
+- Version-baseline retarget only: no plugin behaviour, API, configuration,
+  credential-key or catalog-cache-format change. Existing configuration and
+  persisted state written by `0.5.15` are preserved, with no migration needed.
+- Upstream note: `0.3.0-rc.4` makes the Bash tool's `description` optional at
+  execution time while the model-facing schema still requires it. It is not a
+  Better Copilot surface, so no plugin migration applies.
+- CI's `minimum-pi` job targets the `0.3.0-rc.4` adapter and pi-ai `1.9.0`, and
+  the runtime leaf diagnostic names `@deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.4`.
+
 ## 0.5.15 — support exact DSH 0.3.0-rc.3
 
 - Target exact DSH and DSH peer packages `0.3.0-rc.3`. `0.5.14` remains the
