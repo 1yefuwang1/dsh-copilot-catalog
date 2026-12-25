@@ -2,19 +2,11 @@
 
 ## 0.5.17 — support exact DSH 0.3.0-rc.5
 
-- Target exact DSH and DSH peer packages `0.3.0-rc.5`; `0.5.16` remains the
-  previous release for exact DSH `0.3.0-rc.4` hosts, and `0.5.15`–`0.5.12`
-  cover earlier releases. Published through the staged release workflow; npm
-  2FA approval is required.
-- Keep Node.js `^24.22.3 || >=26.13.1`, Cordis `~4.2.0`, Schemastery
-  `~3.20.0`, pi-ai peer `^1.9.0` (tested `1.9.0`) and Zod `4.6.6` unchanged.
-- Version-baseline retarget only: no plugin behaviour, API, configuration,
-  credential-key or catalog-cache-format change. Existing configuration and
-  persisted state written by `0.5.16` are preserved, with no migration needed.
-- Upstream note: `0.3.0-rc.5`'s pwsh-description and timeout-background changes
-  are not Better Copilot surfaces.
+- Target exact DSH and DSH peer packages `0.3.0-rc.5`; `0.5.16` remains for
+  exact DSH `0.3.0-rc.4`. Version-baseline retarget only: no plugin behaviour,
+  API, configuration, credential-key or catalog-cache-format change.
 - CI's `minimum-pi` job and the runtime leaf diagnostic name
-  `@deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.5`; the job keeps pi-ai `1.9.0`.
+  `@deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.5`.
 
 ## 0.5.16 — support exact DSH 0.3.0-rc.4
 

@@ -35,18 +35,14 @@ packages. Their behaviour is consolidated here; see the migration notes below.
   library floor.
 
 Better Copilot `0.5.16` is the previous release and targets exact DSH
-`0.3.0-rc.4`; `0.5.15` targets exact DSH `0.3.0-rc.3`; `0.5.14` targets exact
-DSH `0.3.0-rc.2`; `0.5.13` targets exact DSH `0.3.0-rc.1`; `0.5.12` targets exact
-DSH `0.2.2-rc.5` with pi-ai `^1.3.0` and Node.js `>=24.9.0`. The repository root
-development SDK and the independent Worktrees plugin remain on DSH `0.2.2-rc.1`
-and Node.js `>=24.9.0`; they do not establish this leaf's runtime baseline. Use
-the exact supported host version, without compatibility exemptions; this release
-does not claim `0.3.0-rc.4`, `0.3.0-rc.3`, `0.3.0-rc.2`, `0.3.0-rc.1` or
-`0.2.2-rc.5` host support.
+`0.3.0-rc.4`; `0.5.15` targets `0.3.0-rc.3`, `0.5.14` `0.3.0-rc.2`, `0.5.13`
+`0.3.0-rc.1`, and `0.5.12` `0.2.2-rc.5` (pi-ai `^1.3.0`, Node.js `>=24.9.0`).
+The repository root development SDK and Worktrees remain on DSH `0.2.2-rc.1`
+and Node.js `>=24.9.0`; use the exact supported host version without
+compatibility exemptions, as this release supports only `0.3.0-rc.5`.
 
-`0.3.0-rc.5`'s upstream changes (optional pwsh `description` at execution and a
-timed-out foreground shell command moving to a background job staying generic)
-are not Better Copilot surfaces and need no plugin migration.
+`0.3.0-rc.5`'s pwsh-description and timeout-background changes are not Better
+Copilot surfaces and need no plugin migration.
 
 The plugin resolves the same public pi-ai runtime the DSH adapter uses, including
 nested pnpm layouts. It vendors neither DSH nor pi-ai and does not modify
@@ -64,10 +60,7 @@ remains the release for exact DSH `0.3.0-rc.4` hosts, `0.5.15` for `0.3.0-rc.3`,
 `0.5.14` for `0.3.0-rc.2`, `0.5.13` for `0.3.0-rc.1`, and `0.5.12` for
 `0.2.2-rc.5`; none is the artifact for an `0.3.0-rc.5` profile.
 
-`0.5.17` is a version-baseline retarget of `0.5.16` with no plugin behaviour,
-API, configuration, credential-key or catalog-cache-format change; it preserves
-persisted state written by `0.5.16` with no migration. It keeps the Cordis `4.2`,
-Schemastery `3.20` and pi-ai `1.9.0` stack. `0.5.16` was a version-baseline retarget of `0.5.15`
+`0.5.16` was a version-baseline retarget of `0.5.15`
 with the same stack and no plugin behaviour, API, configuration, credential-key
 or catalog-cache-format change; it preserves persisted state written by `0.5.15`
 and earlier releases with no migration. `0.5.15` added the OpenCode Go display-name change: known model ids take
