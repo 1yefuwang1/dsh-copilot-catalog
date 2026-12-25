@@ -27,25 +27,26 @@ packages. Their behaviour is consolidated here; see the migration notes below.
 
 ## Compatibility
 
-- Better Copilot `0.5.16`: exact DSH and DSH peer packages `0.3.0-rc.4`.
+- Better Copilot `0.5.17`: exact DSH and DSH peer packages `0.3.0-rc.5`.
 - `@earendil-works/pi-ai`: peer `^1.9.0`, tested baseline `1.9.0`.
 - `@deepseek-ai/cordis` `~4.2.0`, `@deepseek-ai/schemastery` `~3.20.0`; Zod `4.6.6`.
 - DSH CLI/host runtime: Node.js `^24.22.3 || >=26.13.1`.
 - Plugin minimum: the same Node.js `^24.22.3 || >=26.13.1`; there is no lower
   library floor.
 
-Better Copilot `0.5.15` is the previous release and targets exact DSH
-`0.3.0-rc.3`; `0.5.14` targets exact DSH `0.3.0-rc.2`; `0.5.13` targets exact
-DSH `0.3.0-rc.1`; `0.5.12` targets exact DSH `0.2.2-rc.5` with pi-ai `^1.3.0`
-and Node.js `>=24.9.0`. The repository root development SDK and the independent
-Worktrees plugin remain on DSH `0.2.2-rc.1` and Node.js `>=24.9.0`; they do not
-establish this leaf's runtime baseline. Use the exact supported host version,
-without compatibility exemptions; this release does not claim `0.3.0-rc.3`,
-`0.3.0-rc.2`, `0.3.0-rc.1` or `0.2.2-rc.5` host support.
+Better Copilot `0.5.16` is the previous release and targets exact DSH
+`0.3.0-rc.4`; `0.5.15` targets exact DSH `0.3.0-rc.3`; `0.5.14` targets exact
+DSH `0.3.0-rc.2`; `0.5.13` targets exact DSH `0.3.0-rc.1`; `0.5.12` targets exact
+DSH `0.2.2-rc.5` with pi-ai `^1.3.0` and Node.js `>=24.9.0`. The repository root
+development SDK and the independent Worktrees plugin remain on DSH `0.2.2-rc.1`
+and Node.js `>=24.9.0`; they do not establish this leaf's runtime baseline. Use
+the exact supported host version, without compatibility exemptions; this release
+does not claim `0.3.0-rc.4`, `0.3.0-rc.3`, `0.3.0-rc.2`, `0.3.0-rc.1` or
+`0.2.2-rc.5` host support.
 
-`0.3.0-rc.4`'s observable upstream change — the Bash tool accepts an omitted
-`description` at execution time while the model schema still requires it — is
-not a Better Copilot surface and needs no plugin migration.
+`0.3.0-rc.5`'s upstream changes (optional pwsh `description` at execution and a
+timed-out foreground shell command moving to a background job staying generic)
+are not Better Copilot surfaces and need no plugin migration.
 
 The plugin resolves the same public pi-ai runtime the DSH adapter uses, including
 nested pnpm layouts. It vendors neither DSH nor pi-ai and does not modify
@@ -55,19 +56,21 @@ affiliated with GitHub, DeepSeek or the pi-ai maintainers.
 ## Installation
 
 Install or link this leaf package, not the monorepo root. Its package name is
-`dsh-better-copilot`. Version `0.5.16` targets exact DSH `0.3.0-rc.4` and is
+`dsh-better-copilot`. Version `0.5.17` targets exact DSH `0.3.0-rc.5` and is
 published through the package-specific staged release workflow; npm availability
 requires maintainer 2FA approval. Until it is approved, install the packed
-artifact (or a workspace link) only into a profile you intend to change. `0.5.15`
-remains the release for exact DSH `0.3.0-rc.3` hosts, `0.5.14` for `0.3.0-rc.2`,
-`0.5.13` for `0.3.0-rc.1`, and `0.5.12` for `0.2.2-rc.5`; none is the artifact
-for an `0.3.0-rc.4` profile.
+artifact (or a workspace link) only into a profile you intend to change. `0.5.16`
+remains the release for exact DSH `0.3.0-rc.4` hosts, `0.5.15` for `0.3.0-rc.3`,
+`0.5.14` for `0.3.0-rc.2`, `0.5.13` for `0.3.0-rc.1`, and `0.5.12` for
+`0.2.2-rc.5`; none is the artifact for an `0.3.0-rc.5` profile.
 
-`0.5.16` is a version-baseline retarget of `0.5.15`: it keeps the Cordis `4.2`,
-Schemastery `3.20` and pi-ai `1.9.0` stack, adds no plugin behaviour, API,
-configuration, credential-key or catalog-cache-format change, and preserves
-persisted state written by `0.5.15` and earlier releases, so no migration is
-needed. `0.5.15` added the OpenCode Go display-name change: known model ids take
+`0.5.17` is a version-baseline retarget of `0.5.16` with no plugin behaviour,
+API, configuration, credential-key or catalog-cache-format change; it preserves
+persisted state written by `0.5.16` with no migration. It keeps the Cordis `4.2`,
+Schemastery `3.20` and pi-ai `1.9.0` stack. `0.5.16` was a version-baseline retarget of `0.5.15`
+with the same stack and no plugin behaviour, API, configuration, credential-key
+or catalog-cache-format change; it preserves persisted state written by `0.5.15`
+and earlier releases with no migration. `0.5.15` added the OpenCode Go display-name change: known model ids take
 the listing's latest display name (for example `deepseek-v4.1-flash` shows
 "DeepSeek V4.1 Flash 1214") while keeping the installed descriptor's wire
 compatibility. The plugin
@@ -235,9 +238,9 @@ discovery. Cache and interval settings are volatile and affect the next refresh;
 disabling persistence does not delete previously saved records. A host restart
 is needed to load an updated plugin implementation, not to adopt a live catalog.
 
-`0.5.16` preserves existing configuration, credential record keys and the
-persisted Copilot cache format, and reads records written by `0.5.15`, `0.5.14`,
-`0.5.13` and `0.5.12`. The optional `reasoningOpaque.capture` (default `false`) is the
+`0.5.17` preserves existing configuration, credential record keys and the
+persisted Copilot cache format, and reads records written by `0.5.16`, `0.5.15`,
+`0.5.14`, `0.5.13` and `0.5.12`. The optional `reasoningOpaque.capture` (default `false`) is the
 plugin's only carrier setting; `reasoningOpaque.enabled` defaults to `true` and
 governs capture and restoration only, because the plugin always strips its own
 markers from outbound requests. OpenCode Go records keep their `kind`
@@ -333,7 +336,7 @@ Search uses the stored `llm-pi-ai/github-copilot` credential — inference may u
 either the stock adapter or this wrapper. The plugin derives that key through
 `credentialKey`, so records written by earlier releases stay readable. Sign in
 through DSH's normal Copilot flow. `web_search` is an ordinary tool independent
-of the conversation model; the native `0.3.0-rc.4` search-provider picker and
+of the conversation model; the native `0.3.0-rc.5` search-provider picker and
 provider directory expose provider selection, and a search request may name the
 model route it serves. The bundled patch pins `github-copilot-search` so the base
 profile's route preference cannot reselect a DeepSeek provider; this plugin adds
@@ -343,7 +346,7 @@ no custom search chooser.
 
 The guard is a Copilot wire-body transform. DSH assembles tool declarations
 outside the presentation waterfall and treats them as provider-owned;
-`0.3.0-rc.4` retains this behavior. The supported seam remains the
+`0.3.0-rc.5` retains this behavior. The supported seam remains the
 serialized request the adapter dispatches. Inside the same refcounted, trusted-path-checked interceptor that
 carries the wire identity, it adds an empty root `properties` bucket to object
 tool schemas that lack one for a configured Copilot route and model family, and
