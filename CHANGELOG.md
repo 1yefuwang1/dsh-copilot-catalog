@@ -1,5 +1,51 @@
 # Monorepo changelog
 
+## Better Copilot 0.5.18 — support exact DSH 0.4.0-rc.1
+
+- `dsh-better-copilot@0.5.18` targets exact DSH and DSH peer packages
+  `0.4.0-rc.1`. `0.5.17` remains the previous release for exact DSH
+  `0.3.0-rc.5` hosts and is the older published npm version; `0.5.16` remains
+  for exact DSH `0.3.0-rc.4`, `0.5.15` for `0.3.0-rc.3`, `0.5.14` for
+  `0.3.0-rc.2`, `0.5.13` for `0.3.0-rc.1` and `0.5.12` for `0.2.2-rc.5`. The
+  repository root development SDK and `packages/worktrees` stay on their
+  `0.2.2-rc.1` baseline: these are separate baselines, and only Better Copilot
+  moves.
+- `0.5.18` is published through the package-specific staged release workflow;
+  npm availability requires maintainer 2FA approval.
+- Move the leaf stack to Cordis `~4.3.0` (tested `4.3.0`), Schemastery
+  `~3.21.0` (tested `3.21.0`) and pi-ai peer `^1.11.0` (tested `1.11.0`). Keep
+  Node.js `^24.22.3 || >=26.13.1` and Zod `4.6.6` unchanged. The workspace
+  release-age allowlist covers exact entries for the newly resolved stack.
+- Version-baseline and dependency retarget only: no plugin behaviour, API,
+  configuration, credential-key or catalog-cache-format change. Existing
+  configuration and persisted state written by `0.5.17` and earlier releases
+  are preserved, with no migration or reset. The plugin uses none of the
+  changed Cordis 4.3 listener, association-key or timer surfaces.
+- Upstream note: moving pi-ai `1.9.0` → `1.11.0` crosses two catalog changes.
+  `1.10.0` removes 39 chat model entries (including `github-copilot`
+  `claude-fable-5`, `gemini-3.8-flash`, `gemini-4-argon`, `kimi-k3` and
+  `grok-4.6`), lowers six OpenRouter output limits and drops reasoning levels
+  on three models (including `opencode-go` `step-5` losing `off` and
+  `minimal`, and two `baseten` entries losing `xhigh`). `1.11.0` removes 57
+  more entries (including `github-copilot` `mai-code-1.1-flash` and
+  `opencode-go` `muse-ember-1.1-free`, `muse-spark-1.2-contributor` and
+  `muse-spark-1.3-contributor`), lowers capacities for 30 models and drops a
+  reasoning level on two. Replace removed ids in Models settings,
+  `modelOverrides` or `models` lists; there is no automatic replacement or
+  shim. DSH `0.4.0-rc.1`'s other migration items (Cordis listener EventOptions,
+  `:` associated service keys, `std:timer`, and LLM map declarations on
+  `@deepseek-ai/dsh-llm/types`) are not Better Copilot surfaces.
+- DSH `0.4.0-rc.1` adds `auxiliary-model-auto-review`; Better Copilot's
+  `autoReview` group still overrides Copilot review requests while enabled
+  (default `true`, defaulting to `gpt-6.1-terra`). Set
+  `autoReview.enabled: false` to defer to the native auxiliary-model choice.
+- CI's `minimum-pi` job targets the `0.4.0-rc.1` adapter and pi-ai `1.11.0`,
+  and the runtime leaf error/diagnostic names
+  `@deepseek-ai/dsh-llm-pi-ai@0.4.0-rc.1`.
+- No live GUI or live Copilot verification is claimed for this release; the
+  synthetic suites plus the packed-artifact install/boot checks cover the
+  adapter paths.
+
 ## Better Copilot 0.5.17 — support exact DSH 0.3.0-rc.5
 
 - `dsh-better-copilot@0.5.17` targets exact DSH and DSH peer packages

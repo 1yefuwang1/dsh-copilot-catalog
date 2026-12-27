@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.18 — support exact DSH 0.4.0-rc.1
+
+- Target exact DSH and DSH peer packages `0.4.0-rc.1`; `0.5.17` remains for
+  exact DSH `0.3.0-rc.5`. Move to Cordis `~4.3.0`, Schemastery `~3.21.0` and
+  pi-ai peer `^1.11.0` (tested `1.11.0`); Node.js and Zod are unchanged.
+  Published through the staged release workflow; npm needs maintainer 2FA.
+- Version-baseline and dependency retarget only: no plugin behaviour, API,
+  configuration, credential-key or catalog-cache-format change. The plugin uses
+  none of the changed Cordis 4.3 listener/association/timer surfaces.
+- Upstream note: moving pi-ai `1.9.0` → `1.11.0` removes 96 chat model
+  entries (39 in `1.10.0`, 57 in `1.11.0`), including 6 Copilot ids
+  (`claude-fable-5`, `gemini-3.8-flash`, `gemini-4-argon`, `kimi-k3`,
+  `grok-4.6`, `mai-code-1.1-flash`), lowers limits/capacities and drops
+  reasoning levels on several models, including `opencode-go` `step-5` losing
+  `off` and `minimal`. Replace removed ids in Models settings, `modelOverrides`
+  or `models` lists; there is no automatic replacement or shim.
+- CI's `minimum-pi` job targets the `0.4.0-rc.1` adapter and pi-ai `1.11.0`, and
+  the runtime leaf diagnostic names `@deepseek-ai/dsh-llm-pi-ai@0.4.0-rc.1`.
+
 ## 0.5.17 — support exact DSH 0.3.0-rc.5
 
 - Target exact DSH and DSH peer packages `0.3.0-rc.5`; `0.5.16` remains for
@@ -10,45 +29,23 @@
 
 ## 0.5.16 — support exact DSH 0.3.0-rc.4
 
-- Target exact DSH and DSH peer packages `0.3.0-rc.4`. `0.5.15` remains the
-  previous release for exact DSH `0.3.0-rc.3` hosts, `0.5.14` for `0.3.0-rc.2`,
-  `0.5.13` for `0.3.0-rc.1` and `0.5.12` for `0.2.2-rc.5`. This version is
-  published through the package-specific staged release workflow; npm
-  availability requires maintainer 2FA approval.
-- Keep Node.js `^24.22.3 || >=26.13.1`, Cordis `~4.2.0`, Schemastery
-  `~3.20.0`, pi-ai peer `^1.9.0` (tested `1.9.0`) and Zod `4.6.6` unchanged.
-- Version-baseline retarget only: no plugin behaviour, API, configuration,
-  credential-key or catalog-cache-format change. Existing configuration and
-  persisted state written by `0.5.15` are preserved, with no migration needed.
-- Upstream note: `0.3.0-rc.4` makes the Bash tool's `description` optional at
-  execution time while the model-facing schema still requires it. It is not a
-  Better Copilot surface, so no plugin migration applies.
+- Target exact DSH and DSH peer packages `0.3.0-rc.4`; `0.5.15` remains for
+  exact DSH `0.3.0-rc.3`. Version-baseline retarget only: no plugin behaviour,
+  API, configuration, credential-key or catalog-cache-format change.
 - CI's `minimum-pi` job targets the `0.3.0-rc.4` adapter and pi-ai `1.9.0`, and
   the runtime leaf diagnostic names `@deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.4`.
 
 ## 0.5.15 — support exact DSH 0.3.0-rc.3
 
-- Target exact DSH and DSH peer packages `0.3.0-rc.3`. `0.5.14` remains the
-  previous release for exact DSH `0.3.0-rc.2` hosts, `0.5.13` for `0.3.0-rc.1`
-  and `0.5.12` for `0.2.2-rc.5`. This version is published through the
-  package-specific staged release workflow; npm availability requires
-  maintainer 2FA approval.
+- Target exact DSH and DSH peer packages `0.3.0-rc.3`; `0.5.14` remains for
+  exact DSH `0.3.0-rc.2`.
 - OpenCode Go catalog discovery now gives the discovered listing's display name
   precedence over the installed pi-ai descriptor for known model ids, so a
   renamed model such as `deepseek-v4.1-flash` shows "DeepSeek V4.1 Flash 1214"
   while keeping the installed descriptor's wire compatibility.
-- Keep Node.js `^24.22.3 || >=26.13.1`, Cordis `~4.2.0`, Schemastery
-  `~3.20.0`, pi-ai peer `^1.9.0` (tested `1.9.0`) and Zod `4.6.6` unchanged.
-  The lockfile resolves the reviewed patch releases cordis-plugin-loader
-  `1.2.1`, cosmokit `1.10.1` and schemastery `3.20.1` under exact release-age
-  entries.
-- No configuration, credential-key or catalog-cache-format change: existing
-  configuration and persisted state written by `0.5.14` are preserved, with no
-  migration needed.
-- Upstream note: `0.3.0-rc.3` changes the built-in Chat preset's tools and
-  working-directory context, Computer Use defaults and skill precedence, and
-  user-question flows. None is a Better Copilot surface, so no plugin migration
-  applies.
+- The reviewed patch releases cordis-plugin-loader `1.2.1`, cosmokit `1.10.1`
+  and schemastery `3.20.1` are covered by exact release-age entries. No
+  configuration, credential-key or catalog-cache-format change.
 - CI's `minimum-pi` job targets the `0.3.0-rc.3` adapter and pi-ai `1.9.0`, and
   the runtime leaf diagnostic names `@deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.3`.
 

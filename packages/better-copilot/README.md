@@ -27,22 +27,27 @@ packages. Their behaviour is consolidated here; see the migration notes below.
 
 ## Compatibility
 
-- Better Copilot `0.5.17`: exact DSH and DSH peer packages `0.3.0-rc.5`.
-- `@earendil-works/pi-ai`: peer `^1.9.0`, tested baseline `1.9.0`.
-- `@deepseek-ai/cordis` `~4.2.0`, `@deepseek-ai/schemastery` `~3.20.0`; Zod `4.6.6`.
+- Better Copilot `0.5.18`: exact DSH and DSH peer packages `0.4.0-rc.1`.
+- `@earendil-works/pi-ai`: peer `^1.11.0`, tested baseline `1.11.0`.
+- `@deepseek-ai/cordis` `~4.3.0`, `@deepseek-ai/schemastery` `~3.21.0`; Zod `4.6.6`.
 - DSH CLI/host runtime: Node.js `^24.22.3 || >=26.13.1`.
 - Plugin minimum: the same Node.js `^24.22.3 || >=26.13.1`; there is no lower
   library floor.
 
-Better Copilot `0.5.16` is the previous release and targets exact DSH
-`0.3.0-rc.4`; `0.5.15` targets `0.3.0-rc.3`, `0.5.14` `0.3.0-rc.2`, `0.5.13`
-`0.3.0-rc.1`, and `0.5.12` `0.2.2-rc.5` (pi-ai `^1.3.0`, Node.js `>=24.9.0`).
-The repository root development SDK and Worktrees remain on DSH `0.2.2-rc.1`
-and Node.js `>=24.9.0`; use the exact supported host version without
-compatibility exemptions, as this release supports only `0.3.0-rc.5`.
+Better Copilot `0.5.17` is the previous release and targets exact DSH
+`0.3.0-rc.5`; `0.5.16` targets `0.3.0-rc.4`, `0.5.15` `0.3.0-rc.3`, `0.5.14`
+`0.3.0-rc.2`, `0.5.13` `0.3.0-rc.1`, and `0.5.12` `0.2.2-rc.5` (pi-ai
+`^1.3.0`, Node.js `>=24.9.0`). The repository root development SDK and
+Worktrees remain on DSH `0.2.2-rc.1` and Node.js `>=24.9.0`; use the exact
+supported host version without compatibility exemptions, as this release
+supports only `0.4.0-rc.1`.
 
-`0.3.0-rc.5`'s pwsh-description and timeout-background changes are not Better
-Copilot surfaces and need no plugin migration.
+`0.4.0-rc.1`'s Cordis 4.3 changes (listener EventOptions, `:` association keys,
+`std:timer`) and LLM map declarations on `@deepseek-ai/dsh-llm/types` are not
+used by this plugin. pi-ai `1.10.0` and `1.11.0` remove 96 chat entries
+(39 + 57), including 6 Copilot ids (`claude-fable-5`, `gemini-3.8-flash`,
+`gemini-4-argon`, `kimi-k3`, `grok-4.6`, `mai-code-1.1-flash`); replace removed
+model ids manually.
 
 The plugin resolves the same public pi-ai runtime the DSH adapter uses, including
 nested pnpm layouts. It vendors neither DSH nor pi-ai and does not modify
@@ -52,32 +57,22 @@ affiliated with GitHub, DeepSeek or the pi-ai maintainers.
 ## Installation
 
 Install or link this leaf package, not the monorepo root. Its package name is
-`dsh-better-copilot`. Version `0.5.17` targets exact DSH `0.3.0-rc.5` and is
+`dsh-better-copilot`. Version `0.5.18` targets exact DSH `0.4.0-rc.1` and is
 published through the package-specific staged release workflow; npm availability
 requires maintainer 2FA approval. Until it is approved, install the packed
-artifact (or a workspace link) only into a profile you intend to change. `0.5.16`
-remains the release for exact DSH `0.3.0-rc.4` hosts, `0.5.15` for `0.3.0-rc.3`,
-`0.5.14` for `0.3.0-rc.2`, `0.5.13` for `0.3.0-rc.1`, and `0.5.12` for
-`0.2.2-rc.5`; none is the artifact for an `0.3.0-rc.5` profile.
+artifact (or a workspace link) only into a profile you intend to change. `0.5.17`
+remains the release for exact DSH `0.3.0-rc.5` hosts, `0.5.16` for `0.3.0-rc.4`,
+`0.5.15` for `0.3.0-rc.3`, `0.5.14` for `0.3.0-rc.2`, `0.5.13` for `0.3.0-rc.1`,
+and `0.5.12` for `0.2.2-rc.5`; none is the artifact for an `0.4.0-rc.1` profile.
 
-`0.5.16` was a version-baseline retarget of `0.5.15`
-with the same stack and no plugin behaviour, API, configuration, credential-key
-or catalog-cache-format change; it preserves persisted state written by `0.5.15`
-and earlier releases with no migration. `0.5.15` added the OpenCode Go display-name change: known model ids take
-the listing's latest display name (for example `deepseek-v4.1-flash` shows
-"DeepSeek V4.1 Flash 1214") while keeping the installed descriptor's wire
-compatibility. The plugin
-derives the `llm-pi-ai/<provider>` credential record keys through
-`credentialKey` from `@deepseek-ai/dsh-credentials` instead of the
-adapter's removed `recordKeyFor` export, so stored records and the catalog cache
-format are unchanged. It retires the plugin's synthetic opaque capture by
-default because pi-ai `1.9.0` replays `reasoning_opaque` natively; see
-[opaque reasoning state](#opaque-reasoning-state). pi-ai `1.9.0` also drops
-about 330 chat model ids across the `1.3.0` → `1.9.0` jump (310 + 22 per the DSH
-upgrade guides), including 12 `github-copilot` and 12 `opencode-go` ids such as
-`hy3` and `hy4-preview`: replace any removed id in Models settings,
-`modelOverrides` or `models` lists, because there is no automatic replacement or
-shim.
+`0.5.18` retargets the baseline and dependency stack only; it keeps existing
+configuration, credential record keys and the persisted Copilot cache format,
+including records written by earlier releases, with no migration. `0.5.15`
+added the OpenCode Go display-name behavior, `0.5.13` derives the
+`llm-pi-ai/<provider>` keys through `credentialKey` and retired synthetic
+`reasoningOpaque` capture by default because pi-ai `1.9.0` replays it natively;
+see [opaque reasoning state](#opaque-reasoning-state). Replace removed model ids
+in Models settings, `modelOverrides` or `models` lists; there is no shim.
 
 The bundle patch:
 
@@ -124,7 +119,7 @@ after installing or removing a host plugin.
       logFixes: false
     reasoningOpaque:
       enabled: true
-      capture: false # pi-ai 1.9.0 replays reasoning_opaque natively
+      capture: false # pi-ai 1.11.0 replays reasoning_opaque natively
       maxOpaqueChars: 32768
       maxMarkers: 4
       logFixes: false
@@ -231,9 +226,9 @@ discovery. Cache and interval settings are volatile and affect the next refresh;
 disabling persistence does not delete previously saved records. A host restart
 is needed to load an updated plugin implementation, not to adopt a live catalog.
 
-`0.5.17` preserves existing configuration, credential record keys and the
-persisted Copilot cache format, and reads records written by `0.5.16`, `0.5.15`,
-`0.5.14`, `0.5.13` and `0.5.12`. The optional `reasoningOpaque.capture` (default `false`) is the
+`0.5.18` preserves existing configuration, credential record keys and the
+persisted Copilot cache format, and reads records written by `0.5.17` and earlier
+releases. The optional `reasoningOpaque.capture` (default `false`) is the
 plugin's only carrier setting; `reasoningOpaque.enabled` defaults to `true` and
 governs capture and restoration only, because the plugin always strips its own
 markers from outbound requests. OpenCode Go records keep their `kind`
@@ -290,6 +285,8 @@ permission preset, replace its policy or change normal conversation/subagent
 requests.
 
 - With no `autoReview.model`, GitHub Copilot reviews use `gpt-6.1-terra`.
+  DSH `0.4.0-rc.1`'s native `auxiliary-model-auto-review` choice is overridden
+  while `autoReview.enabled` is `true`; set it to `false` to defer.
   DeepSeek Flash (`deepseek-v4-flash`) stays on Flash; other non-Copilot providers
   retain their current model.
 - `autoReview.model` selects an exact model id on the current provider;
@@ -329,7 +326,7 @@ Search uses the stored `llm-pi-ai/github-copilot` credential — inference may u
 either the stock adapter or this wrapper. The plugin derives that key through
 `credentialKey`, so records written by earlier releases stay readable. Sign in
 through DSH's normal Copilot flow. `web_search` is an ordinary tool independent
-of the conversation model; the native `0.3.0-rc.5` search-provider picker and
+of the conversation model; the native `0.4.0-rc.1` search-provider picker and
 provider directory expose provider selection, and a search request may name the
 model route it serves. The bundled patch pins `github-copilot-search` so the base
 profile's route preference cannot reselect a DeepSeek provider; this plugin adds
@@ -339,7 +336,7 @@ no custom search chooser.
 
 The guard is a Copilot wire-body transform. DSH assembles tool declarations
 outside the presentation waterfall and treats them as provider-owned;
-`0.3.0-rc.5` retains this behavior. The supported seam remains the
+`0.4.0-rc.1` retains this behavior. The supported seam remains the
 serialized request the adapter dispatches. Inside the same refcounted, trusted-path-checked interceptor that
 carries the wire identity, it adds an empty root `properties` bucket to object
 tool schemas that lack one for a configured Copilot route and model family, and
@@ -402,7 +399,7 @@ failing with the same 400.
 
 `reasoningOpaque` is the plugin's fallback carrier for the provider-issued
 reasoning signature that Copilot's Gemini routes stream and expect back on the
-same assistant message. pi-ai `1.9.0` now captures and replays the native
+same assistant message. pi-ai `1.11.0` captures and replays the native
 `reasoning_opaque` field, so the plugin's synthetic carrier is **retired by
 default** (`reasoningOpaque.capture: false`); ordinary sessions need no setting.
 The fallback remains for hosts whose adapter drops the value.

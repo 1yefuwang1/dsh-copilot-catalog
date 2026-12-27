@@ -23,8 +23,9 @@ for the exact migration table.
 
 | Scope | Runtime baseline |
 | --- | --- |
-| Better Copilot `0.5.17` | Exact DSH and DSH peers `0.3.0-rc.5`; `@earendil-works/pi-ai` peer `^1.9.0`, tested baseline `1.9.0`; Cordis `~4.2.0`; Schemastery `~3.20.0`; Zod `4.6.6`; Node.js `^24.22.3 \|\| >=26.13.1` |
-| Better Copilot `0.5.16` (historical, previous release) | Exact DSH and DSH peers `0.3.0-rc.4`; `@earendil-works/pi-ai` peer `^1.9.0`, tested baseline `1.9.0`; Cordis `~4.2.0`; Schemastery `~3.20.0`; Zod `4.6.6`; Node.js `^24.22.3 \|\| >=26.13.1` |
+| Better Copilot `0.5.18` | Exact DSH and DSH peers `0.4.0-rc.1`; `@earendil-works/pi-ai` peer `^1.11.0`, tested baseline `1.11.0`; Cordis `~4.3.0`; Schemastery `~3.21.0`; Zod `4.6.6`; Node.js `^24.22.3 \|\| >=26.13.1` |
+| Better Copilot `0.5.17` (historical, previous release) | Exact DSH and DSH peers `0.3.0-rc.5`; `@earendil-works/pi-ai` peer `^1.9.0`, tested baseline `1.9.0`; Cordis `~4.2.0`; Schemastery `~3.20.0`; Zod `4.6.6`; Node.js `^24.22.3 \|\| >=26.13.1` |
+| Better Copilot `0.5.16` (historical) | Exact DSH and DSH peers `0.3.0-rc.4`; `@earendil-works/pi-ai` peer `^1.9.0`, tested baseline `1.9.0`; Cordis `~4.2.0`; Schemastery `~3.20.0`; Zod `4.6.6`; Node.js `^24.22.3 \|\| >=26.13.1` |
 | Better Copilot `0.5.15` (historical) | Exact DSH and DSH peers `0.3.0-rc.3`; `@earendil-works/pi-ai` peer `^1.9.0`, tested baseline `1.9.0`; Cordis `~4.2.0`; Schemastery `~3.20.0`; Zod `4.6.6`; Node.js `^24.22.3 \|\| >=26.13.1` |
 | Better Copilot `0.5.14` (historical) | Exact DSH and DSH peers `0.3.0-rc.2`; `@earendil-works/pi-ai` peer `^1.9.0`, tested baseline `1.9.0`; Cordis `~4.2.0`; Schemastery `~3.20.0`; Zod `4.6.6`; Node.js `^24.22.3 \|\| >=26.13.1` |
 | Better Copilot `0.5.13` (historical) | Exact DSH and DSH peers `0.3.0-rc.1`; `@earendil-works/pi-ai` peer `^1.9.0`, tested baseline `1.9.0`; Cordis `~4.2.0`; Schemastery `~3.20.0`; Zod `4.6.6`; Node.js `^24.22.3 \|\| >=26.13.1` |
@@ -34,10 +35,10 @@ for the exact migration table.
 These are separate runtime baselines, not a claim that the packages support the
 same host. Use each leaf's declared host version; do not use compatibility
 exemptions to load a mismatched plugin. Better Copilot's leaf checks run against
-its `0.3.0-rc.5` peers even though shared root development SDK pins remain
+its `0.4.0-rc.1` peers even though shared root development SDK pins remain
 `0.2.2-rc.1`.
 
-- Better Copilot `0.5.17` requires Node.js `^24.22.3 || >=26.13.1`; the root
+- Better Copilot `0.5.18` requires Node.js `^24.22.3 || >=26.13.1`; the root
   development SDK and Worktrees keep the Node.js `>=24.9.0` floor.
 - Development package manager: **pnpm `11.7.0`**, pinned in the root manifest.
 
@@ -56,12 +57,13 @@ Use DSH's Plugins page or CLI for the intended profile:
 dsh plugin --profile <profile> add dsh-better-copilot
 ```
 
-`0.5.17` targets exact DSH `0.3.0-rc.5` and is published through the
+`0.5.18` targets exact DSH `0.4.0-rc.1` and is published through the
 package-specific staged release workflow; npm availability requires maintainer
-2FA approval. `0.5.16` remains the release for exact DSH `0.3.0-rc.4` hosts and
-is the older published npm version; `0.5.15` remains for exact DSH `0.3.0-rc.3`,
-`0.5.14` for exact DSH `0.3.0-rc.2`, `0.5.13` for exact DSH `0.3.0-rc.1` and
-`0.5.12` for exact DSH `0.2.2-rc.5`. Until the registry version is approved,
+2FA approval. `0.5.17` remains the release for exact DSH `0.3.0-rc.5` hosts and
+is the older published npm version; `0.5.16` remains for exact DSH `0.3.0-rc.4`,
+`0.5.15` for exact DSH `0.3.0-rc.3`, `0.5.14` for exact DSH `0.3.0-rc.2`,
+`0.5.13` for exact DSH `0.3.0-rc.1` and `0.5.12` for exact DSH `0.2.2-rc.5`.
+Until the registry version is approved,
 install the packed tarball or link the workspace leaf (see [Develop](#develop)). `dsh-better-copilot` is
 one plugin with one configuration object, and its `providers` map uses the pi-ai
 adapter's own schema. Search reuses `llm-pi-ai/github-copilot`. Sign in through
@@ -80,14 +82,19 @@ instead of assuming a registry release exists.
 - It explicitly selects `github-copilot-search`, keeping the shipped HTTP fetch
   provider. Preserve custom fetch selection in a higher-priority override.
 - It uses DSH's ordinary `web_search` tool independently of the conversation model.
-  DSH `0.3.0-rc.5` provides a native search-provider picker and provider directory;
+  DSH `0.4.0-rc.1` provides a native search-provider picker and provider directory;
   use that native UI rather than expecting a plugin-specific chooser. The bundle patch
   still pins `github-copilot-search` explicitly because the base profile otherwise
   prefers a route-specific DeepSeek provider while none is configured.
-- pi-ai `1.9.0` removes about 330 chat model ids across the `1.3.0` → `1.9.0` jump
-  (310 + 22 per the DSH upgrade guides), including 12 `github-copilot` and 12
-  `opencode-go` ids such as `hy3` and `hy4-preview`. Replacement in Models
-  settings, `modelOverrides` or `models` lists is manual; there is no shim.
+- pi-ai `1.10.0` and `1.11.0` remove 96 chat model entries (39 + 57),
+  including 6 `github-copilot` ids (`claude-fable-5`, `gemini-3.8-flash`,
+  `gemini-4-argon`, `kimi-k3`, `grok-4.6`, `mai-code-1.1-flash`) and
+  `opencode-go` `muse-ember-1.1-free`/`muse-spark-1.2-contributor`/
+  `muse-spark-1.3-contributor`; they lower some limits and capacities and drop
+  reasoning levels on several models, including `opencode-go` `step-5` losing
+  `off` and `minimal`. Replacement in Models settings, `modelOverrides` or
+  `models` lists is manual; there is no shim. The earlier `1.9.0` jump removed
+  about 330 other ids.
 - A missing web service, a throwing guard registration, a throwing search
   registration and a throwing identity installer each degrade only that capability;
   the adapter still mounts. The guard is a wire-body transform, so a throwing
@@ -233,34 +240,44 @@ A release selects **one package**, never the root or multiple packages at once:
 - `@1yefuwang1/dsh-worktrees-vX.Y.Z`
 
 The tag must match its leaf version and repository identity. `dsh-better-copilot` is
-`0.5.17`, prepared for exact DSH `0.3.0-rc.5`, Cordis `~4.2.0`, Schemastery
-`~3.20.0`, pi-ai peer `^1.9.0` (tested baseline `1.9.0`), Zod `4.6.6` and Node.js
-`^24.22.3 || >=26.13.1`. `0.5.17` is published for exact DSH `0.3.0-rc.5` hosts
+`0.5.18`, prepared for exact DSH `0.4.0-rc.1`, Cordis `~4.3.0`, Schemastery
+`~3.21.0`, pi-ai peer `^1.11.0` (tested baseline `1.11.0`), Zod `4.6.6` and Node.js
+`^24.22.3 || >=26.13.1`. `0.5.18` is published for exact DSH `0.4.0-rc.1` hosts
 through the package-specific staged release workflow; npm availability requires
-maintainer 2FA approval. `0.5.16` is the previous release for exact DSH
-`0.3.0-rc.4` hosts and is the older published npm version; `0.5.15` remains
-the release for exact DSH `0.3.0-rc.3`; `0.5.14` remains the release for exact
-DSH `0.3.0-rc.2`; `0.5.13` remains the release for exact DSH `0.3.0-rc.1`;
-`0.5.12` remains the published release for exact DSH `0.2.2-rc.5` hosts through
-the same workflow.
+maintainer 2FA approval. `0.5.17` is the previous release for exact DSH
+`0.3.0-rc.5` hosts and is the older published npm version; `0.5.16` remains
+for exact DSH `0.3.0-rc.4`; `0.5.15` for `0.3.0-rc.3`; `0.5.14` for
+`0.3.0-rc.2`; `0.5.13` for `0.3.0-rc.1`; and `0.5.12` remains the published
+release for exact DSH `0.2.2-rc.5` hosts through the same workflow.
 
-`0.5.17` is a version-baseline retarget of `0.5.16`: it keeps the Cordis
-`~4.2.0`, Schemastery `~3.20.0` and pi-ai `1.9.0` stack, and adds no plugin
+`0.5.18` is a version-baseline and dependency retarget of `0.5.17`: it moves to
+Cordis `~4.3.0`, Schemastery `~3.21.0` and pi-ai `1.11.0`, and adds no plugin
 behaviour, API, configuration, credential-key or catalog-cache-format change.
-Existing configuration and persisted state written by `0.5.16` are preserved,
-with no migration. The upstream `0.3.0-rc.5` changes — the pwsh tool accepting an
-omitted `description` at execution time while the model schema still requires
-it, and keeping a foreground shell command moved to a background job generic
-instead of reporting it as done — are not Better Copilot surfaces and need no
-plugin migration.
+Existing configuration and persisted state written by `0.5.17` are preserved,
+with no migration. The plugin uses none of the changed Cordis 4.3 listener,
+association-key or timer surfaces. pi-ai `1.10.0` and `1.11.0` remove 96 chat
+model entries (39 + 57), including six Copilot ids; they lower some limits and
+capacities and drop reasoning levels on several models, including
+`opencode-go` `step-5` losing `off` and `minimal`. Replace removed ids
+manually, with no shim. DSH `0.4.0-rc.1` also adds native
+`auxiliary-model-auto-review`; set `autoReview.enabled: false` to defer to it.
 
-`0.5.16` is a version-baseline retarget of `0.5.15`: it keeps the Cordis
-`~4.2.0`, Schemastery `~3.20.0` and pi-ai `1.9.0` stack, and adds no plugin
+`0.5.17` was a version-baseline retarget of `0.5.16`: it kept the Cordis
+`~4.2.0`, Schemastery `~3.20.0` and pi-ai `1.9.0` stack, and added no plugin
 behaviour, API, configuration, credential-key or catalog-cache-format change.
-Existing configuration and persisted state written by `0.5.15` are preserved,
-with no migration. The upstream `0.3.0-rc.4` change — the Bash tool accepts an
-omitted `description` at execution time while the model schema still requires
-it — is not a Better Copilot surface and needs no plugin migration.
+The upstream `0.3.0-rc.5` changes — the pwsh tool accepting an omitted
+`description` at execution time while the model schema still requires it, and
+keeping a foreground shell command moved to a background job generic instead of
+reporting it as done — were not Better Copilot surfaces and needed no plugin
+migration.
+
+`0.5.16` was a version-baseline retarget of `0.5.15`: it kept the Cordis
+`~4.2.0`, Schemastery `~3.20.0` and pi-ai `1.9.0` stack, and added no plugin
+behaviour, API, configuration, credential-key or catalog-cache-format change.
+Existing configuration and persisted state written by `0.5.15` were preserved,
+with no migration. The upstream `0.3.0-rc.4` change — the Bash tool accepted an
+omitted `description` at execution time while the model schema still required
+it — was not a Better Copilot surface and needed no plugin migration.
 
 `0.5.15` targets exact DSH `0.3.0-rc.3` while keeping the `0.5.14` stack: Cordis
 `~4.2.0`, Schemastery `~3.20.0` and pi-ai `1.9.0`, with no configuration,
